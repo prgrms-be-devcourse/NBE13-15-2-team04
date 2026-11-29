@@ -2,6 +2,7 @@ package com.team04.playlist.library.controller;
 
 import com.team04.playlist.global.exception.ErrorResponse;
 import com.team04.playlist.global.response.PageResponse;
+import com.team04.playlist.library.dto.LibraryPlaylistAddResponse;
 import com.team04.playlist.library.dto.LibraryResponse;
 import com.team04.playlist.library.service.LibraryService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -15,6 +16,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -41,5 +44,27 @@ public class LibraryController {
             @Parameter(description = "페이지 번호 (0부터)", example = "0") @RequestParam(defaultValue = "0") int page,
             @Parameter(description = "페이지 크기 (최대 50)", example = "20") @RequestParam(defaultValue = "20") int size) {
         return ResponseEntity.ok(libraryService.getLibraries(Long.valueOf(userId), page, size));
+    }
+
+    @Operation(
+            summary = "보관함에 플레이리스트 담기",
+            description = "보관함 주인만 가능. 조회할 수 있는 플레이리스트(공개, 또는 비공개면 OWNER·COLLABORATOR)만 담을 수 있습니다. "
+                    + "이미 담긴 플레이리스트를 다시 담아도 200으로 같은 결과를 응답합니다.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "담기 완료",
+                    content = @Content(schema = @Schema(implementation = LibraryPlaylistAddResponse.class))),
+            @ApiResponse(responseCode = "401", description = "UNAUTHORIZED, TOKEN_EXPIRED, INVALID_TOKEN",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "403", description = "NOT_LIBRARY_OWNER, PRIVATE_PLAYLIST",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "404", description = "LIBRARY_NOT_FOUND, PLAYLIST_NOT_FOUND",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    @PutMapping("/{libraryId}/playlists/{playlistId}")
+    public ResponseEntity<LibraryPlaylistAddResponse> addPlaylist(
+            @AuthenticationPrincipal String userId,
+            @Parameter(description = "보관함 ID", example = "1") @PathVariable Long libraryId,
+            @Parameter(description = "담을 플레이리스트 ID", example = "10") @PathVariable Long playlistId) {
+        return ResponseEntity.ok(libraryService.addPlaylist(Long.valueOf(userId), libraryId, playlistId));
     }
 }

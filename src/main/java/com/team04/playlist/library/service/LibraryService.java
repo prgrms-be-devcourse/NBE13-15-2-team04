@@ -1,9 +1,14 @@
 package com.team04.playlist.library.service;
 
+import com.team04.playlist.global.exception.BusinessException;
+import com.team04.playlist.global.exception.ErrorCode;
 import com.team04.playlist.global.response.PageResponse;
+import com.team04.playlist.library.dto.LibraryPlaylistAddResponse;
 import com.team04.playlist.library.dto.LibraryResponse;
 import com.team04.playlist.library.entity.Library;
+import com.team04.playlist.library.repository.LibraryPlaylistRepository;
 import com.team04.playlist.library.repository.LibraryRepository;
+import com.team04.playlist.playlist.service.PlaylistAccessChecker;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -19,6 +24,8 @@ public class LibraryService {
     private static final int MAX_PAGE_SIZE = 50;
 
     private final LibraryRepository libraryRepository;
+    private final LibraryPlaylistRepository libraryPlaylistRepository;
+    private final PlaylistAccessChecker playlistAccessChecker;
 
     //최초 로그인 시 기본 보관함 1개 생성
     @Transactional
@@ -35,5 +42,24 @@ public class LibraryService {
                 Sort.by(Sort.Direction.ASC, "id"));
         return PageResponse.from(libraryRepository.findAllByUserId(userId, pageRequest)
                 .map(LibraryResponse::from));
+    }
+
+    //내 보관함에 담기(멱등): 보관함 존재(404) → 보관함 주인(403) → 플레이리스트 조회 가능(404/403) → 담기
+    @Transactional
+    public LibraryPlaylistAddResponse addPlaylist(Long userId, Long libraryId, Long playlistId) {
+        getOwnedLibrary(libraryId, userId);
+        playlistAccessChecker.getViewable(playlistId, userId);
+
+        //이미 담겨 있으면 0 이 돌아오지만 결과는 같으므로 그대로 200
+        libraryPlaylistRepository.insertIgnore(libraryId, playlistId);
+        return LibraryPlaylistAddResponse.of(libraryId, playlistId);
+    }
+
+    //보관함이 없으면 404, 내 보관함이 아니면 403 (주인 판단 규칙은 엔티티에)
+    private Library getOwnedLibrary(Long libraryId, Long userId) {
+        Library library = libraryRepository.findById(libraryId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.LIBRARY_NOT_FOUND));
+        library.validateOwner(userId);
+        return library;
     }
 }
