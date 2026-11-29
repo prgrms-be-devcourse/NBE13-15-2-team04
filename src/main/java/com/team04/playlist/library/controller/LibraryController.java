@@ -15,6 +15,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -66,5 +67,27 @@ public class LibraryController {
             @Parameter(description = "보관함 ID", example = "1") @PathVariable Long libraryId,
             @Parameter(description = "담을 플레이리스트 ID", example = "10") @PathVariable Long playlistId) {
         return ResponseEntity.ok(libraryService.addPlaylist(Long.valueOf(userId), libraryId, playlistId));
+    }
+
+    @Operation(
+            summary = "보관함에서 플레이리스트 빼기",
+            description = "보관함 주인만 가능. 담겨 있지 않은 플레이리스트를 빼도 204로 응답합니다. "
+                    + "비공개로 바뀌었거나 삭제된 플레이리스트도 뺄 수 있습니다.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "204", description = "빼기 완료"),
+            @ApiResponse(responseCode = "401", description = "UNAUTHORIZED, TOKEN_EXPIRED, INVALID_TOKEN",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "403", description = "NOT_LIBRARY_OWNER",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "404", description = "LIBRARY_NOT_FOUND",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    @DeleteMapping("/{libraryId}/playlists/{playlistId}")
+    public ResponseEntity<Void> removePlaylist(
+            @AuthenticationPrincipal String userId,
+            @Parameter(description = "보관함 ID", example = "1") @PathVariable Long libraryId,
+            @Parameter(description = "뺄 플레이리스트 ID", example = "10") @PathVariable Long playlistId) {
+        libraryService.removePlaylist(Long.valueOf(userId), libraryId, playlistId);
+        return ResponseEntity.noContent().build();
     }
 }

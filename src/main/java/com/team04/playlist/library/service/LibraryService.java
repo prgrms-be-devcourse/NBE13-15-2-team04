@@ -55,6 +55,13 @@ public class LibraryService {
         return LibraryPlaylistAddResponse.of(libraryId, playlistId);
     }
 
+    //내 보관함에서 빼기(멱등): 보관함 존재(404) → 보관함 주인(403) → 빼기
+    @Transactional
+    public void removePlaylist(Long userId, Long libraryId, Long playlistId) {
+        getOwnedLibrary(libraryId, userId);
+        libraryPlaylistRepository.deleteByLibraryIdAndPlaylistId(libraryId, playlistId);
+    }
+
     //보관함이 없으면 404, 내 보관함이 아니면 403 (주인 판단 규칙은 엔티티에)
     private Library getOwnedLibrary(Long libraryId, Long userId) {
         Library library = libraryRepository.findById(libraryId)
