@@ -7,12 +7,12 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
 
 import com.team04.playlist.auth.cookie.CookieAuthWriter;
+import com.team04.playlist.auth.dto.LoginTokens;
+import com.team04.playlist.auth.service.OAuthLoginService;
 import com.team04.playlist.global.exception.BusinessException;
 import com.team04.playlist.global.exception.ErrorCode;
 import com.team04.playlist.global.security.JwtProvider;
-import com.team04.playlist.user.UserService;
 import com.team04.playlist.user.entity.Provider;
-import com.team04.playlist.user.entity.User;
 import jakarta.servlet.http.Cookie;
 import java.util.List;
 import java.util.Map;
@@ -24,7 +24,6 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
 import org.springframework.security.oauth2.core.user.DefaultOAuth2User;
-import org.springframework.test.util.ReflectionTestUtils;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -33,11 +32,11 @@ class KakaoOAuthSuccessHandlerTest {
     private static final String KAKAO_ID = "12345";
     private static final String SECRET = "test-only-jwt-secret-key-for-unit-and-integration-tests";
 
-    private final UserService userService = mock(UserService.class);
+    private final OAuthLoginService oAuthLoginService = mock(OAuthLoginService.class);
     private final JwtProvider jwtProvider = new JwtProvider(SECRET, 1800, 604800);
     private final JsonMapper jsonMapper = JsonMapper.builder().build();
     private final KakaoOAuthSuccessHandler handler =
-            new KakaoOAuthSuccessHandler(userService, jwtProvider, jsonMapper, new CookieAuthWriter(false, 604800));
+            new KakaoOAuthSuccessHandler(oAuthLoginService, jsonMapper, new CookieAuthWriter(false, 604800));
 
     private final MockHttpServletRequest request = new MockHttpServletRequest();
     private final MockHttpServletResponse response = new MockHttpServletResponse();
@@ -45,7 +44,7 @@ class KakaoOAuthSuccessHandlerTest {
     @Test
     @DisplayName("로그인에 성공하면 access 토큰은 바디로, refresh 토큰은 httpOnly 쿠키로 응답하고 임시 세션을 정리한다")
     void success() throws Exception {
-        given(userService.findOrCreate(Provider.KAKAO, KAKAO_ID, "홍길동")).willReturn(userWithId(7L));
+        given(oAuthLoginService.login(Provider.KAKAO, KAKAO_ID, "홍길동")).willReturn(tokensFor(7L));
         MockHttpSession session = (MockHttpSession) request.getSession(true);
 
         handler.onAuthenticationSuccess(request, response, kakaoAuthentication("홍길동"));
@@ -69,7 +68,7 @@ class KakaoOAuthSuccessHandlerTest {
     @Test
     @DisplayName("카카오 닉네임이 없으면 null을 넘겨 기본 닉네임은 UserService가 정한다")
     void noNickname() throws Exception {
-        given(userService.findOrCreate(any(), any(), isNull())).willReturn(userWithId(7L));
+        given(oAuthLoginService.login(any(), any(), isNull())).willReturn(tokensFor(7L));
 
         handler.onAuthenticationSuccess(request, response, kakaoAuthentication(null));
 
@@ -77,9 +76,9 @@ class KakaoOAuthSuccessHandlerTest {
     }
 
     @Test
-    @DisplayName("회원 처리 중 BusinessException이 나면 해당 에러 코드로 응답한다")
+    @DisplayName("로그인 처리 중 BusinessException이 나면 해당 에러 코드로 응답한다")
     void businessException() throws Exception {
-        given(userService.findOrCreate(any(), any(), any()))
+        given(oAuthLoginService.login(any(), any(), any()))
                 .willThrow(new BusinessException(ErrorCode.DUPLICATE_NICKNAME));
 
         handler.onAuthenticationSuccess(request, response, kakaoAuthentication("홍길동"));
@@ -90,7 +89,7 @@ class KakaoOAuthSuccessHandlerTest {
     @Test
     @DisplayName("예상하지 못한 예외는 내부 메시지를 숨기고 500으로 응답한다")
     void unexpectedException() throws Exception {
-        given(userService.findOrCreate(any(), any(), any()))
+        given(oAuthLoginService.login(any(), any(), any()))
                 .willThrow(new IllegalStateException("db connection lost"));
 
         handler.onAuthenticationSuccess(request, response, kakaoAuthentication("홍길동"));
@@ -122,13 +121,8 @@ class KakaoOAuthSuccessHandlerTest {
         return new OAuth2AuthenticationToken(oauth2User, oauth2User.getAuthorities(), "kakao");
     }
 
-    private static User userWithId(Long id) {
-        User user = User.builder()
-                .provider(Provider.KAKAO)
-                .providerId(KAKAO_ID)
-                .nickname("홍길동")
-                .build();
-        ReflectionTestUtils.setField(user, "id", id);
-        return user;
+    private LoginTokens tokensFor(Long userId) {
+        String subject = String.valueOf(userId);
+        return new LoginTokens(jwtProvider.createAccess(subject), jwtProvider.createRefresh(subject));
     }
 }
