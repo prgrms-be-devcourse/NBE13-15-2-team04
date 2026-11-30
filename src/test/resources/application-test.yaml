@@ -18,6 +18,9 @@ spring:
     hibernate:
       # 테이블은 만들지 않고, 엔티티가 schema.sql과 일치하는지만 검사
       ddl-auto: validate
+  cache:
+    type:
+      simple
 
   security:
     oauth2:
