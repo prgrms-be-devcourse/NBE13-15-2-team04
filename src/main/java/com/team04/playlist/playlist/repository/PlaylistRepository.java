@@ -2,9 +2,11 @@ package com.team04.playlist.playlist.repository;
 
 import com.team04.playlist.playlist.entity.Playlist;
 import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -19,6 +21,10 @@ public interface PlaylistRepository extends JpaRepository<Playlist, Long> {
     // 공개 목록 조회. owner 조인으로 닉네임 N+1 방지
     @EntityGraph(attributePaths = "owner")
     Page<Playlist> findByIsPublicTrueAndDeletedAtIsNull(Pageable pageable);
+
+    // 랭킹용. 공개·삭제 안 된 것 중 정렬 기준 상위 100개를 쿼리 한 번에 (List 반환이라 COUNT 쿼리 없음)
+    @EntityGraph(attributePaths = "owner")
+    List<Playlist> findTop100ByIsPublicTrueAndDeletedAtIsNull(Sort sort);
 
     @EntityGraph(attributePaths = "owner")
     @Query("select p from Playlist p where p.id in :ids and p.deletedAt is null "

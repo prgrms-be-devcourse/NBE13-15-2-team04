@@ -1,12 +1,19 @@
 package com.team04.playlist.playlist.controller;
 
 import com.team04.playlist.global.response.PageResponse;
+import com.team04.playlist.like.dto.RankingResponse;
+import com.team04.playlist.like.service.RankingService;
 import com.team04.playlist.playlist.dto.PlaylistCreateRequest;
 import com.team04.playlist.playlist.dto.PlaylistResponse;
 import com.team04.playlist.playlist.dto.PlaylistSort;
 import com.team04.playlist.playlist.dto.PlaylistSummaryResponse;
 import com.team04.playlist.playlist.dto.PlaylistUpdateRequest;
 import com.team04.playlist.playlist.service.PlaylistService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -28,6 +35,8 @@ import org.springframework.web.bind.annotation.RestController;
 public class PlaylistController {
 
     private final PlaylistService playlistService;
+    //랭킹 계산·캐시는 like 도메인 (명세 7: 컨트롤러는 playlist, 계산은 like)
+    private final RankingService rankingService;
 
     @PostMapping
     public ResponseEntity<PlaylistResponse> create(
@@ -44,6 +53,18 @@ public class PlaylistController {
             @RequestParam(defaultValue = "20") int size) {
         PageResponse<PlaylistSummaryResponse> response = playlistService.getPublicPlaylists(PlaylistSort.from(sort), page, size);
         return ResponseEntity.ok(response);
+    }
+
+    @Operation(
+            summary = "좋아요 랭킹 Top 100",
+            description = "로그인 없이 조회 가능. 공개·삭제되지 않은 플레이리스트를 좋아요 많은 순(같으면 최신 순)으로 "
+                    + "최대 100개 응답합니다. items 의 0번이 1위입니다. 결과는 10분 동안 캐시됩니다.")
+    @SecurityRequirements
+    @ApiResponse(responseCode = "200", description = "조회 성공",
+            content = @Content(schema = @Schema(implementation = RankingResponse.class)))
+    @GetMapping("/ranking")
+    public ResponseEntity<RankingResponse> getRanking() {
+        return ResponseEntity.ok(rankingService.getTop100());
     }
 
     @PatchMapping("/{playlistId}")
