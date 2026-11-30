@@ -21,6 +21,9 @@ public record PlaylistSummaryResponse(
         @Schema(description = "제목", example = "테스트 플레이리스트 1")
         String title,
 
+        @Schema(description = "공개 여부", example = "true")
+        boolean isPublic,
+
         @Schema(description = "좋아요 수", example = "0")
         int likeCount,
 
@@ -34,6 +37,7 @@ public record PlaylistSummaryResponse(
                 playlist.getOwner().getId(),
                 playlist.getOwner().getNickname(),
                 playlist.getTitle(),
+                playlist.isPublic(),
                 playlist.getLikeCount(),
                 playlist.getCreatedAt());
     }
