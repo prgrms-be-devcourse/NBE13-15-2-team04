@@ -11,7 +11,7 @@ public record TrackAddResponse(
         @Schema(description = "우리 DB의 곡 id (삭제·순서 변경 경로에 사용)", example = "15")
         Long trackId,
         @Schema(description = "플레이리스트 안 순번 (1부터)", example = "6")
-        long order,
+        int order,
         @Schema(description = "iTunes 곡 id", example = "1234567890")
         Long externalId,
         @Schema(description = "곡 제목", example = "밤편지")
@@ -32,11 +32,11 @@ public record TrackAddResponse(
         LocalDateTime addedAt
 ) {
 
-    public static TrackAddResponse of(PlaylistTrack playlistTrack, long order) {
+    public static TrackAddResponse from(PlaylistTrack playlistTrack) {
         Track track = playlistTrack.getTrack();
         return new TrackAddResponse(
                 track.getId(),
-                order,
+                playlistTrack.getPosition(),
                 track.getExternalId(),
                 track.getTitle(),
                 track.getArtist(),

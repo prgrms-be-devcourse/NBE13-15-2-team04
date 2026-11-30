@@ -22,14 +22,11 @@ import java.util.List;
 @RequiredArgsConstructor
 public class TrackService {
 
-    // 정렬 키 충돌 시 곡 추가를 다시 시도하는 최대 횟수
-    private static final int MAX_ADD_ATTEMPTS = 3;
 
     private final ItunesClient itunesClient;
     private final TrackRepository trackRepository;
     private final PlaylistTrackRepository playlistTrackRepository;
     private final PlaylistAccessChecker playlistAccessChecker;
-    private final TrackPositionGenerator positionGenerator;
     private final TransactionTemplate transactionTemplate;
 
     // 검색어로 iTunes 곡 검색, 필수 정보가 없는 곡은 제외 (검색어·limit 검증은 컨트롤러에서)
@@ -48,34 +45,27 @@ public class TrackService {
         playlistAccessChecker.getEditable(playlistId, userId);
         Track track = findOrSaveTrack(externalId);
 
-        // 동시에 같은 자리로 추가되면 정렬 키 유니크 제약에 걸린다 → 마지막 키를 다시 읽어 재시도
-        for (int attempt = 1; attempt <= MAX_ADD_ATTEMPTS; attempt++) {
-            try {
-                return transactionTemplate.execute(status -> appendTrack(playlistId, track, userId));
-            } catch (DataIntegrityViolationException e) {
-                // 같은 곡이 먼저 담겨서 걸린 것이면 재시도하지 않는다
-                if (playlistTrackRepository.existsByPlaylistIdAndTrackId(playlistId, track.getId())) {
-                    throw new BusinessException(ErrorCode.TRACK_ALREADY_IN_PLAYLIST);
-                }
+        try {
+            return transactionTemplate.execute(status -> appendTrack(playlistId, track, userId));
+        } catch (DataIntegrityViolationException e) {
+            // 확인과 저장 사이에 다른 사람이 같은 곡을 먼저 담으면 (playlist_id, track_id) 유니크 제약에 걸린다
+            if (playlistTrackRepository.existsByPlaylistIdAndTrackId(playlistId, track.getId())) {
+                throw new BusinessException(ErrorCode.TRACK_ALREADY_IN_PLAYLIST);
             }
+            throw new BusinessException(ErrorCode.CONCURRENT_MODIFICATION);
         }
-        throw new BusinessException(ErrorCode.CONCURRENT_MODIFICATION);
     }
 
-    // 트랜잭션 안에서 실행: 중복 확인 → 맨 뒤 정렬 키 계산 → 저장
+    // 트랜잭션 안에서 실행: 중복 확인 → 마지막 순번 + 1로 저장
     private TrackAddResponse appendTrack(Long playlistId, Track track, Long userId) {
         if (playlistTrackRepository.existsByPlaylistIdAndTrackId(playlistId, track.getId())) {
             throw new BusinessException(ErrorCode.TRACK_ALREADY_IN_PLAYLIST);
         }
 
-        String lastPosition = playlistTrackRepository.findTopByPlaylistIdOrderByPositionDesc(playlistId)
-                .map(PlaylistTrack::getPosition)
-                .orElse(null);
-        PlaylistTrack saved = playlistTrackRepository.saveAndFlush(PlaylistTrack.create(
-                playlistId, track, positionGenerator.after(lastPosition), userId));
-
-        long order = playlistTrackRepository.countByPlaylistId(playlistId);
-        return TrackAddResponse.of(saved, order);
+        int position = playlistTrackRepository.findMaxPosition(playlistId) + 1;
+        PlaylistTrack saved = playlistTrackRepository.saveAndFlush(
+                PlaylistTrack.create(playlistId, track, position, userId));
+        return TrackAddResponse.from(saved);
     }
 
     // 이미 저장된 곡이면 재사용, 없으면 iTunes에서 조회해 저장

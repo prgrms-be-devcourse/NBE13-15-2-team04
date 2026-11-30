@@ -6,7 +6,6 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 import com.team04.playlist.global.exception.BusinessException;
@@ -44,8 +43,7 @@ class TrackServiceTest {
     // 트랜잭션 매니저는 가짜로 두고, 트랜잭션 안의 코드만 그대로 실행한다
     private final TransactionTemplate transactionTemplate = new TransactionTemplate(mock(PlatformTransactionManager.class));
     private final TrackService trackService = new TrackService(
-            itunesClient, trackRepository, playlistTrackRepository, playlistAccessChecker,
-            new TrackPositionGenerator(), transactionTemplate);
+            itunesClient, trackRepository, playlistTrackRepository, playlistAccessChecker, transactionTemplate);
 
     // ===== 곡 검색 =====
 
@@ -91,13 +89,13 @@ class TrackServiceTest {
     // ===== 곡 추가 =====
 
     @Test
-    @DisplayName("추가: DB에 없는 곡은 iTunes에서 조회해 저장하고 첫 정렬 키 a0으로 추가")
+    @DisplayName("추가: DB에 없는 곡은 iTunes에서 조회해 저장하고 첫 순번 1로 추가")
     void addNewTrack() {
         given(trackRepository.findByExternalId(EXTERNAL_ID)).willReturn(Optional.empty());
         given(itunesClient.lookup(EXTERNAL_ID)).willReturn(Optional.of(
                 new ItunesTrack(EXTERNAL_ID, "밤편지", "아이유", "Palette", "img", "preview", 253000)));
         given(trackRepository.save(any(Track.class))).willAnswer(inv -> withId(inv.getArgument(0), 15L));
-        givenEmptyPlaylist();
+        givenPlaylistWithLastPosition(0);
 
         TrackAddResponse response = trackService.addTrack(PLAYLIST_ID, USER_ID, EXTERNAL_ID);
 
@@ -105,14 +103,14 @@ class TrackServiceTest {
         assertThat(response.order()).isEqualTo(1);
         assertThat(response.title()).isEqualTo("밤편지");
         assertThat(response.addedBy()).isEqualTo(USER_ID);
-        assertThat(savedPlaylistTrack().getPosition()).isEqualTo("a0");
+        assertThat(savedPlaylistTrack().getPosition()).isEqualTo(1);
     }
 
     @Test
     @DisplayName("추가: 이미 저장된 곡은 iTunes를 다시 부르지 않고 재사용")
     void addExistingTrack() {
         givenSavedTrack();
-        givenEmptyPlaylist();
+        givenPlaylistWithLastPosition(0);
 
         trackService.addTrack(PLAYLIST_ID, USER_ID, EXTERNAL_ID);
 
@@ -121,19 +119,15 @@ class TrackServiceTest {
     }
 
     @Test
-    @DisplayName("추가: 마지막 곡 정렬 키 뒤로 추가 (a3 → a4)")
+    @DisplayName("추가: 마지막 순번 + 1로 추가 (곡 5개 → 6번)")
     void addAfterLastTrack() {
-        Track saved = givenSavedTrack();
-        given(playlistTrackRepository.existsByPlaylistIdAndTrackId(PLAYLIST_ID, 15L)).willReturn(false);
-        given(playlistTrackRepository.findTopByPlaylistIdOrderByPositionDesc(PLAYLIST_ID))
-                .willReturn(Optional.of(PlaylistTrack.create(PLAYLIST_ID, saved, "a3", 2L)));
-        given(playlistTrackRepository.saveAndFlush(any(PlaylistTrack.class))).willAnswer(inv -> inv.getArgument(0));
-        given(playlistTrackRepository.countByPlaylistId(PLAYLIST_ID)).willReturn(5L);
+        givenSavedTrack();
+        givenPlaylistWithLastPosition(5);
 
         TrackAddResponse response = trackService.addTrack(PLAYLIST_ID, USER_ID, EXTERNAL_ID);
 
-        assertThat(savedPlaylistTrack().getPosition()).isEqualTo("a4");
-        assertThat(response.order()).isEqualTo(5);
+        assertThat(savedPlaylistTrack().getPosition()).isEqualTo(6);
+        assertThat(response.order()).isEqualTo(6);
     }
 
     @Test
@@ -143,6 +137,7 @@ class TrackServiceTest {
         given(playlistTrackRepository.existsByPlaylistIdAndTrackId(PLAYLIST_ID, 15L)).willReturn(true);
 
         assertError(() -> trackService.addTrack(PLAYLIST_ID, USER_ID, EXTERNAL_ID), ErrorCode.TRACK_ALREADY_IN_PLAYLIST);
+        verify(playlistTrackRepository, never()).saveAndFlush(any());
     }
 
     @Test
@@ -165,47 +160,16 @@ class TrackServiceTest {
     }
 
     @Test
-    @DisplayName("추가: 정렬 키 충돌이 계속되면 3번 시도 후 409 CONCURRENT_MODIFICATION")
-    void addConflictAfterRetries() {
-        givenSavedTrack();
-        given(playlistTrackRepository.existsByPlaylistIdAndTrackId(PLAYLIST_ID, 15L)).willReturn(false);
-        given(playlistTrackRepository.findTopByPlaylistIdOrderByPositionDesc(PLAYLIST_ID)).willReturn(Optional.empty());
-        given(playlistTrackRepository.saveAndFlush(any(PlaylistTrack.class)))
-                .willThrow(new DataIntegrityViolationException("duplicate position"));
-
-        assertError(() -> trackService.addTrack(PLAYLIST_ID, USER_ID, EXTERNAL_ID), ErrorCode.CONCURRENT_MODIFICATION);
-        verify(playlistTrackRepository, times(3)).saveAndFlush(any(PlaylistTrack.class));
-    }
-
-    @Test
-    @DisplayName("추가: 정렬 키 충돌 후 재시도에서 성공하면 정상 추가")
-    void addSucceedsOnRetry() {
-        givenSavedTrack();
-        given(playlistTrackRepository.existsByPlaylistIdAndTrackId(PLAYLIST_ID, 15L)).willReturn(false);
-        given(playlistTrackRepository.findTopByPlaylistIdOrderByPositionDesc(PLAYLIST_ID)).willReturn(Optional.empty());
-        given(playlistTrackRepository.saveAndFlush(any(PlaylistTrack.class)))
-                .willThrow(new DataIntegrityViolationException("duplicate position"))
-                .willAnswer(inv -> inv.getArgument(0));
-        given(playlistTrackRepository.countByPlaylistId(PLAYLIST_ID)).willReturn(2L);
-
-        TrackAddResponse response = trackService.addTrack(PLAYLIST_ID, USER_ID, EXTERNAL_ID);
-
-        assertThat(response.order()).isEqualTo(2);
-        verify(playlistTrackRepository, times(2)).saveAndFlush(any(PlaylistTrack.class));
-    }
-
-    @Test
-    @DisplayName("추가: 같은 곡이 동시에 먼저 담겨 충돌하면 재시도 없이 409 TRACK_ALREADY_IN_PLAYLIST")
+    @DisplayName("추가: 같은 곡이 동시에 먼저 담겨 유니크 제약에 걸리면 → 409 TRACK_ALREADY_IN_PLAYLIST")
     void addSameTrackConcurrently() {
         givenSavedTrack();
         // 처음 확인할 때는 없었는데, 저장 직전에 다른 사람이 먼저 담은 상황
         given(playlistTrackRepository.existsByPlaylistIdAndTrackId(PLAYLIST_ID, 15L)).willReturn(false, true);
-        given(playlistTrackRepository.findTopByPlaylistIdOrderByPositionDesc(PLAYLIST_ID)).willReturn(Optional.empty());
+        given(playlistTrackRepository.findMaxPosition(PLAYLIST_ID)).willReturn(0);
         given(playlistTrackRepository.saveAndFlush(any(PlaylistTrack.class)))
                 .willThrow(new DataIntegrityViolationException("duplicate track"));
 
         assertError(() -> trackService.addTrack(PLAYLIST_ID, USER_ID, EXTERNAL_ID), ErrorCode.TRACK_ALREADY_IN_PLAYLIST);
-        verify(playlistTrackRepository, times(1)).saveAndFlush(any(PlaylistTrack.class));
     }
 
     @Test
@@ -216,7 +180,7 @@ class TrackServiceTest {
         given(itunesClient.lookup(EXTERNAL_ID)).willReturn(Optional.of(
                 new ItunesTrack(EXTERNAL_ID, "밤편지", "아이유", "Palette", "img", "preview", 253000)));
         given(trackRepository.save(any(Track.class))).willThrow(new DataIntegrityViolationException("duplicate external_id"));
-        givenEmptyPlaylist();
+        givenPlaylistWithLastPosition(0);
 
         TrackAddResponse response = trackService.addTrack(PLAYLIST_ID, USER_ID, EXTERNAL_ID);
 
@@ -231,11 +195,10 @@ class TrackServiceTest {
         return track;
     }
 
-    private void givenEmptyPlaylist() {
+    private void givenPlaylistWithLastPosition(int lastPosition) {
         given(playlistTrackRepository.existsByPlaylistIdAndTrackId(any(), any())).willReturn(false);
-        given(playlistTrackRepository.findTopByPlaylistIdOrderByPositionDesc(PLAYLIST_ID)).willReturn(Optional.empty());
+        given(playlistTrackRepository.findMaxPosition(PLAYLIST_ID)).willReturn(lastPosition);
         given(playlistTrackRepository.saveAndFlush(any(PlaylistTrack.class))).willAnswer(inv -> inv.getArgument(0));
-        given(playlistTrackRepository.countByPlaylistId(PLAYLIST_ID)).willReturn(1L);
     }
 
     private PlaylistTrack savedPlaylistTrack() {
