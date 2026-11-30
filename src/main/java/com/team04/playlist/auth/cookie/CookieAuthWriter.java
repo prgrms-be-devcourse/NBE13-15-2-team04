@@ -12,7 +12,7 @@ import java.time.Duration;
 @Component
 public class CookieAuthWriter {
 
-    private static final String REFRESH = "refreshToken";
+    public static final String REFRESH_COOKIE = "refreshToken";
     private static final String REFRESH_PATH = "/api/v1/auth";
 
     private final boolean secure;
@@ -36,7 +36,7 @@ public class CookieAuthWriter {
     }
 
     private void addRefreshCookie(HttpServletResponse response, String value, Duration maxAge) {
-        ResponseCookie cookie = ResponseCookie.from(REFRESH, value)
+        ResponseCookie cookie = ResponseCookie.from(REFRESH_COOKIE, value)
                 .httpOnly(true)
                 .secure(secure)
                 .path(REFRESH_PATH)
