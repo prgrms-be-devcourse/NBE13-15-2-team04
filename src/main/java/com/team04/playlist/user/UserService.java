@@ -5,6 +5,7 @@ import com.team04.playlist.global.exception.ErrorCode;
 import com.team04.playlist.user.dto.UserSummary;
 import com.team04.playlist.user.entity.Provider;
 import com.team04.playlist.user.entity.User;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import lombok.RequiredArgsConstructor;
@@ -37,15 +38,19 @@ public class UserService {
         return UserSummary.from(this.getUser(userId));
     }
 
-    // 소셜 로그인: 이미 가입한 사용자면 조회, 처음이면 가입시킨다.
+    // 소셜 계정(provider, providerId)으로 가입한 사용자를 찾는다.
+    public Optional<User> findByProvider(Provider provider, String providerId) {
+        return userRepository.findByProviderAndProviderId(provider, providerId);
+    }
+
+    // 소셜 계정으로 새 사용자를 가입시킨다. 닉네임이 겹치면 중복되지 않는 닉네임으로 바꿔 저장한다.
     @Transactional
-    public User findOrCreate(Provider provider, String providerId, String nickname) {
-        return userRepository.findByProviderAndProviderId(provider, providerId)
-                .orElseGet(() -> userRepository.save(User.builder()
-                        .provider(provider)
-                        .providerId(providerId)
-                        .nickname(generateUniqueNickname(nickname))
-                        .build()));
+    public User register(Provider provider, String providerId, String nickname) {
+        return userRepository.save(User.builder()
+                .provider(provider)
+                .providerId(providerId)
+                .nickname(generateUniqueNickname(nickname))
+                .build());
     }
 
     // 소셜 닉네임을 기반으로 중복되지 않는 닉네임을 만든다.
