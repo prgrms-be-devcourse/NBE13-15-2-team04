@@ -3,6 +3,7 @@ package com.team04.playlist.auth.service;
 import com.team04.playlist.auth.dto.LoginTokens;
 import com.team04.playlist.auth.repository.RefreshTokenRepository;
 import com.team04.playlist.global.security.JwtProvider;
+import com.team04.playlist.library.service.LibraryService;
 import com.team04.playlist.user.UserService;
 import com.team04.playlist.user.entity.Provider;
 import com.team04.playlist.user.entity.User;
@@ -22,8 +23,7 @@ public class OAuthLoginService {
     private final UserService userService;
     private final JwtProvider jwtProvider;
     private final RefreshTokenRepository refreshTokenRepository;
-    // TODO: 보관함(LibraryService) 머지 후 주입
-    // private final LibraryService libraryService;
+    private final LibraryService libraryService;
 
     // 가입된 사용자면 로그인, 처음이면 가입(+ 기본 보관함 생성)한 뒤 토큰을 발급한다.
     // 회원과 기본 보관함 저장은 한 트랜잭션으로 묶어 함께 저장되거나 함께 롤백된다.
@@ -37,8 +37,7 @@ public class OAuthLoginService {
 
     private User register(Provider provider, String providerId, String nickname) {
         User user = userService.register(provider, providerId, nickname);
-        // TODO: 보관함(LibraryService) 머지 후 기본 보관함 생성
-        // libraryService.createDefaultLibrary(user.getId());
+        libraryService.createDefaultLibrary(user.getId());
         return user;
     }
 

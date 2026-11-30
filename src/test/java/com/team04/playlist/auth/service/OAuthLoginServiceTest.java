@@ -12,6 +12,7 @@ import static org.mockito.Mockito.verify;
 import com.team04.playlist.auth.dto.LoginTokens;
 import com.team04.playlist.auth.repository.RefreshTokenRepository;
 import com.team04.playlist.global.security.JwtProvider;
+import com.team04.playlist.library.service.LibraryService;
 import com.team04.playlist.user.UserService;
 import com.team04.playlist.user.entity.Provider;
 import com.team04.playlist.user.entity.User;
@@ -27,24 +28,26 @@ class OAuthLoginServiceTest {
 
     private final UserService userService = mock(UserService.class);
     private final RefreshTokenRepository refreshTokenRepository = mock(RefreshTokenRepository.class);
+    private final LibraryService libraryService = mock(LibraryService.class);
     private final JwtProvider jwtProvider = new JwtProvider(SECRET, 1800, 1209600);
     private final OAuthLoginService oAuthLoginService =
-            new OAuthLoginService(userService, jwtProvider, refreshTokenRepository);
+            new OAuthLoginService(userService, jwtProvider, refreshTokenRepository, libraryService);
 
     @Test
-    @DisplayName("이미 가입한 사용자면 새로 가입시키지 않고 그 회원 id로 토큰을 발급한다")
+    @DisplayName("이미 가입한 사용자면 새로 가입시키지 않고(기본 보관함도 만들지 않고) 그 회원 id로 토큰을 발급한다")
     void existingUser() {
         given(userService.findByProvider(Provider.KAKAO, KAKAO_ID)).willReturn(Optional.of(userWithId(7L)));
 
         LoginTokens tokens = oAuthLoginService.login(Provider.KAKAO, KAKAO_ID, "홍길동");
 
         verify(userService, never()).register(any(), any(), any());
+        verify(libraryService, never()).createDefaultLibrary(any());
         assertThat(jwtProvider.parseAccess(tokens.accessToken()).getSubject()).isEqualTo("7");
         assertThat(jwtProvider.parseRefresh(tokens.refreshToken()).getSubject()).isEqualTo("7");
     }
 
     @Test
-    @DisplayName("처음 로그인하면 가입시킨 뒤 새 회원 id로 토큰을 발급한다")
+    @DisplayName("처음 로그인하면 가입시키고 기본 보관함을 만든 뒤 새 회원 id로 토큰을 발급한다")
     void newUser() {
         given(userService.findByProvider(Provider.KAKAO, KAKAO_ID)).willReturn(Optional.empty());
         given(userService.register(Provider.KAKAO, KAKAO_ID, "홍길동")).willReturn(userWithId(8L));
@@ -52,6 +55,7 @@ class OAuthLoginServiceTest {
         LoginTokens tokens = oAuthLoginService.login(Provider.KAKAO, KAKAO_ID, "홍길동");
 
         verify(userService).register(Provider.KAKAO, KAKAO_ID, "홍길동");
+        verify(libraryService).createDefaultLibrary(8L);
         assertThat(jwtProvider.parseAccess(tokens.accessToken()).getSubject()).isEqualTo("8");
     }
 
