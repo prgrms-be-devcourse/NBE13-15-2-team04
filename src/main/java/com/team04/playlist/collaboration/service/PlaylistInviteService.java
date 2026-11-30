@@ -12,7 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
-@Transactional
+@Transactional(readOnly = true)
 public class PlaylistInviteService {
 
     // 링크 만료 기간 1일
@@ -23,6 +23,7 @@ public class PlaylistInviteService {
     private final InviteTokenGenerator tokenGenerator;
 
     // 초대 링크 생성. 이미 있으면 새 토큰으로 재발급해서 이전 링크는 못 쓰게 함
+    @Transactional
     public InviteResponse createInvite(Long playlistId, Long userId) {
         accessChecker.getOwned(playlistId, userId);
         String token = tokenGenerator.generate();
