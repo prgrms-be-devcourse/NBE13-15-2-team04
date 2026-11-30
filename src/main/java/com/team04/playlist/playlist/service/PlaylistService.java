@@ -1,5 +1,6 @@
 package com.team04.playlist.playlist.service;
 
+import com.team04.playlist.collaboration.service.CollaboratorReaderService;
 import com.team04.playlist.global.exception.BusinessException;
 import com.team04.playlist.global.exception.ErrorCode;
 import com.team04.playlist.global.response.PageResponse;
@@ -13,8 +14,11 @@ import com.team04.playlist.playlist.repository.PlaylistRepository;
 import com.team04.playlist.user.UserService;
 import com.team04.playlist.user.entity.User;
 import jakarta.persistence.EntityManager;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,6 +33,7 @@ public class PlaylistService {
     private final PlaylistAccessChecker accessChecker;
     private final UserService userService;
     private final EntityManager entityManager;
+    private final CollaboratorReaderService collaboratorReaderService;
 
     public PlaylistResponse create(Long userId, PlaylistCreateRequest request) {
         // 로그인 확인, 아니면 -> 401
@@ -64,6 +69,21 @@ public class PlaylistService {
         PageRequest pageRequest = PageRequest.of(Math.max(page, 0), Math.clamp(size, 1, MAX_PAGE_SIZE), sort.toSort());
         return PageResponse.from(playlistRepository.findByIsPublicTrueAndDeletedAtIsNull(pageRequest)
                         .map(PlaylistSummaryResponse::from));
+    }
+
+    // 보관함용 목록, 받은 id 중 나에게 보이는 것(공개, 내가 작업권한을 가진 비공개)만 id 순으로
+    @Transactional(readOnly = true)
+    public PageResponse<PlaylistSummaryResponse> getVisiblePlaylistsByIds(Long userId, List<Long> playlistIds, int page, int size) {
+        PageRequest pageRequest = PageRequest.of(Math.max(page, 0), Math.clamp(size, 1, MAX_PAGE_SIZE), Sort.by(Sort.Direction.ASC, "id"));
+        if (playlistIds == null || playlistIds.isEmpty()) {
+            return PageResponse.from(Page.empty(pageRequest));
+        }
+
+        List<Long> collaboratingIds = userId == null
+                ? List.of()
+                : collaboratorReaderService.getCollaboratingPlaylistIds(userId, playlistIds);
+        return PageResponse.from(playlistRepository.findVisibleByIds(playlistIds, userId, collaboratingIds, pageRequest)
+                .map(PlaylistSummaryResponse::from));
     }
 
     private static <T> T orElse(T value, T current) {
