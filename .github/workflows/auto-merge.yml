@@ -1,0 +1,91 @@
+# main -> domain 브랜치로 자동 병합(동기화)
+name: Sync main → domain branches
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+# main에 연달아 머지되어도 동기화는 한 번에 하나씩 순서대로 실행한다.
+# (동시에 같은 domain 브랜치로 푸시하다 실패하는 것을 막는다)
+concurrency:
+  group: sync-main-to-domain
+  cancel-in-progress: false
+
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    outputs:
+      branches: ${{ steps.set.outputs.branches }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: domain/* 브랜치 목록 추출
+        id: set
+        run: |
+          branches=$(git ls-remote --heads origin 'refs/heads/domain/*' \
+            | sed 's#.*refs/heads/##' \
+            | jq -R . | jq -sc .)
+          echo "branches=$branches" >> "$GITHUB_OUTPUT"
+
+  sync:
+    needs: list
+    if: needs.list.outputs.branches != '[]'    # 브랜치가 없으면 건너뜀
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        branch: ${{ fromJSON(needs.list.outputs.branches) }}
+    env:
+      # 브랜치 이름은 스크립트에 직접 넣지 않고 환경변수로 넘긴다. (셸 명령으로 해석되는 것 방지)
+      BRANCH: ${{ matrix.branch }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ matrix.branch }}
+          fetch-depth: 0
+          ssh-key: ${{ secrets.SYNC_DEPLOY_KEY }}
+
+      - name: Merge main
+        id: merge
+        continue-on-error: true    # 충돌이면 아래 PR 생성 단계로 넘어간다
+        run: |
+          git config user.name "sync-bot"
+          git config user.email "sync-bot@users.noreply.github.com"
+          git merge origin/main --no-edit
+
+      # 병합에 성공했을 때만 푸시한다. 푸시 실패(권한·보호 규칙)는 충돌과 구분해 그대로 실패로 남긴다.
+      - name: Push
+        if: steps.merge.outcome == 'success'
+        run: git push origin "HEAD:refs/heads/$BRANCH"
+
+      # 충돌이면 main 기준의 임시 브랜치(sync/main-to-domain-xxx)로 PR을 만든다.
+      # head를 main으로 두면 GitHub에서 충돌을 해결할 때 해결 커밋이 main에 들어가기 때문이다.
+      - name: 충돌 시 PR 생성
+        if: steps.merge.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          git merge --abort || true
+          sync_branch="sync/main-to-${BRANCH//\//-}"
+
+          # 이미 열린 PR이 있으면 누군가 충돌을 해결하는 중일 수 있으니 브랜치를 덮어쓰지 않는다.
+          open_prs=$(gh pr list --head "$sync_branch" --base "$BRANCH" --state open --json number --jq 'length')
+          if [ "$open_prs" -gt 0 ]; then
+            echo "::warning::$BRANCH 동기화 PR이 이미 열려 있습니다. ($sync_branch)"
+          else
+            git push --force origin "origin/main:refs/heads/$sync_branch"
+            gh pr create \
+              --base "$BRANCH" \
+              --head "$sync_branch" \
+              --title "sync: main → $BRANCH (충돌 해결 필요)" \
+              --body "main을 $BRANCH 에 자동 병합하는 중 충돌이 발생했습니다. 이 PR에서 충돌을 해결한 뒤 머지해 주세요."
+          fi
+
+          # 충돌이 있었다는 것을 Actions 화면에서 바로 알 수 있도록 실패로 표시한다.
+          echo "::error::$BRANCH 에 main을 병합하는 중 충돌이 발생했습니다."
+          exit 1
