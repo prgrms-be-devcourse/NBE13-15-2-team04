@@ -1,5 +1,6 @@
 package com.team04.playlist.playlist.controller;
 
+import com.team04.playlist.global.exception.ErrorResponse;
 import com.team04.playlist.global.response.PageResponse;
 import com.team04.playlist.playlist.dto.PlaylistCreateRequest;
 import com.team04.playlist.playlist.dto.PlaylistResponse;
@@ -7,6 +8,13 @@ import com.team04.playlist.playlist.dto.PlaylistSort;
 import com.team04.playlist.playlist.dto.PlaylistSummaryResponse;
 import com.team04.playlist.playlist.dto.PlaylistUpdateRequest;
 import com.team04.playlist.playlist.service.PlaylistService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -22,6 +30,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+@Tag(name = "플레이리스트")
 @RestController
 @RequestMapping("/api/v1/playlists")
 @RequiredArgsConstructor
@@ -29,6 +38,19 @@ public class PlaylistController {
 
     private final PlaylistService playlistService;
 
+    @Operation(
+            summary = "플레이리스트 생성",
+            description = "로그인 필요. 제목은 1~30자, 설명은 200자 이하입니다. isPublic을 보내지 않으면 공개로 만듭니다.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "201", description = "생성 완료",
+                    content = @Content(schema = @Schema(implementation = PlaylistResponse.class))),
+            @ApiResponse(responseCode = "400", description = "INVALID_INPUT (제목 없음·30자 초과, 설명 200자 초과)",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "401", description = "UNAUTHORIZED, TOKEN_EXPIRED, INVALID_TOKEN",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "404", description = "USER_NOT_FOUND",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
     @PostMapping
     public ResponseEntity<PlaylistResponse> create(
             @AuthenticationPrincipal String userId,
@@ -37,27 +59,63 @@ public class PlaylistController {
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
+    @Operation(
+            summary = "공개 플레이리스트 목록",
+            description = "로그인 없이 조회할 수 있습니다. 공개이고 삭제되지 않은 플레이리스트만 페이지 단위로 조회합니다.")
+    @ApiResponses({
+            // content를 비워 두면 반환 타입(PageResponse<PlaylistSummaryResponse>)으로 목록 한 줄 모양까지 문서에 나온다
+            @ApiResponse(responseCode = "200", description = "조회 성공"),
+            @ApiResponse(responseCode = "400", description = "INVALID_INPUT (잘못된 sort)",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
     @GetMapping
     public ResponseEntity<PageResponse<PlaylistSummaryResponse>> getPublicPlaylists(
-            @RequestParam(defaultValue = "latest") String sort,
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size) {
+            @Parameter(description = "정렬: latest(최신순), likes(좋아요순)", example = "latest") @RequestParam(defaultValue = "latest") String sort,
+            @Parameter(description = "페이지 번호 (0부터)", example = "0") @RequestParam(defaultValue = "0") int page,
+            @Parameter(description = "페이지 크기 (최대 50)", example = "20") @RequestParam(defaultValue = "20") int size) {
         PageResponse<PlaylistSummaryResponse> response = playlistService.getPublicPlaylists(PlaylistSort.from(sort), page, size);
         return ResponseEntity.ok(response);
     }
 
+    @Operation(
+            summary = "플레이리스트 수정",
+            description = "OWNER만 가능. 보낸 값만 바꾸고, 보내지 않은 값은 그대로 둡니다.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "수정 완료",
+                    content = @Content(schema = @Schema(implementation = PlaylistResponse.class))),
+            @ApiResponse(responseCode = "400", description = "INVALID_INPUT (빈 제목·30자 초과, 설명 200자 초과)",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "401", description = "UNAUTHORIZED, TOKEN_EXPIRED, INVALID_TOKEN",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "403", description = "PRIVATE_PLAYLIST, NOT_PLAYLIST_OWNER",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "404", description = "PLAYLIST_NOT_FOUND",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
     @PatchMapping("/{playlistId}")
     public ResponseEntity<PlaylistResponse> update(
-            @PathVariable Long playlistId,
+            @Parameter(description = "수정할 플레이리스트 ID", example = "1") @PathVariable Long playlistId,
             @AuthenticationPrincipal String userId,
             @Valid @RequestBody PlaylistUpdateRequest request) {
         PlaylistResponse response = playlistService.update(playlistId, toUserId(userId), request);
         return ResponseEntity.ok(response);
     }
 
+    @Operation(
+            summary = "플레이리스트 삭제",
+            description = "OWNER만 가능. 소프트 삭제라 데이터는 남지만, 이후 모든 조회에서 없는 것으로 취급합니다.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "204", description = "삭제 완료"),
+            @ApiResponse(responseCode = "401", description = "UNAUTHORIZED, TOKEN_EXPIRED, INVALID_TOKEN",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "403", description = "PRIVATE_PLAYLIST, NOT_PLAYLIST_OWNER",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "404", description = "PLAYLIST_NOT_FOUND",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
     @DeleteMapping("/{playlistId}")
     public ResponseEntity<Void> delete(
-            @PathVariable Long playlistId,
+            @Parameter(description = "삭제할 플레이리스트 ID", example = "1") @PathVariable Long playlistId,
             @AuthenticationPrincipal String userId) {
         playlistService.delete(playlistId, toUserId(userId));
         return ResponseEntity.noContent().build();
