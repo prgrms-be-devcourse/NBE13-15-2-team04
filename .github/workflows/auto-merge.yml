@@ -21,7 +21,7 @@ jobs:
     outputs:
       branches: ${{ steps.set.outputs.branches }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: domain/* 브랜치 목록 추출
         id: set
@@ -43,7 +43,7 @@ jobs:
       # 브랜치 이름은 스크립트에 직접 넣지 않고 환경변수로 넘긴다. (셸 명령으로 해석되는 것 방지)
       BRANCH: ${{ matrix.branch }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           ref: ${{ matrix.branch }}
           fetch-depth: 0
