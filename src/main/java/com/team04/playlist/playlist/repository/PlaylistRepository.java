@@ -1,6 +1,7 @@
 package com.team04.playlist.playlist.repository;
 
 import com.team04.playlist.playlist.entity.Playlist;
+import java.util.Collection;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -18,6 +19,12 @@ public interface PlaylistRepository extends JpaRepository<Playlist, Long> {
     // 공개 목록 조회. owner 조인으로 닉네임 N+1 방지
     @EntityGraph(attributePaths = "owner")
     Page<Playlist> findByIsPublicTrueAndDeletedAtIsNull(Pageable pageable);
+
+    @EntityGraph(attributePaths = "owner")
+    @Query("select p from Playlist p where p.id in :ids and p.deletedAt is null "
+            + "and (p.isPublic = true or p.owner.id = :userId or p.id in :collaboratingIds)")
+    Page<Playlist> findVisibleByIds(@Param("ids") Collection<Long> ids, @Param("userId") Long userId,
+                                    @Param("collaboratingIds") Collection<Long> collaboratingIds, Pageable pageable);
 
     @Modifying
     @Query("update Playlist p set p.likeCount = p.likeCount + 1, p.updatedAt = p.updatedAt "
