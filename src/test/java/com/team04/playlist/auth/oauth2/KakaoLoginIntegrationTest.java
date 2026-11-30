@@ -1,8 +1,11 @@
 package com.team04.playlist.auth.oauth2;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.verify;
 
+import com.team04.playlist.auth.repository.RefreshTokenRepository;
 import com.team04.playlist.global.security.JwtProvider;
+import com.team04.playlist.library.repository.LibraryRepository;
 import com.team04.playlist.user.UserRepository;
 import com.team04.playlist.user.entity.Provider;
 import com.team04.playlist.user.entity.User;
@@ -17,6 +20,7 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
 import org.springframework.security.oauth2.core.user.DefaultOAuth2User;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -26,6 +30,7 @@ import tools.jackson.databind.json.JsonMapper;
  * 카카오 서버와의 통신(토큰 교환, 사용자 정보 조회)만 생략하고,
  * 그 결과인 인증 객체를 직접 만들어 성공 핸들러를 호출한다.
  * 테스트마다 트랜잭션을 롤백해 서로 영향을 주지 않는다.
+ * Redis 서버 없이 실행되도록 리프레시 토큰 저장소는 mock으로 바꾸고, 저장 호출만 검증한다.
  */
 @SpringBootTest
 @Transactional
@@ -38,13 +43,19 @@ class KakaoLoginIntegrationTest {
     private UserRepository userRepository;
 
     @Autowired
+    private LibraryRepository libraryRepository;
+
+    @Autowired
     private JwtProvider jwtProvider;
 
     @Autowired
     private JsonMapper jsonMapper;
 
+    @MockitoBean
+    private RefreshTokenRepository refreshTokenRepository;
+
     @Test
-    @DisplayName("처음 로그인하면 회원으로 저장되고, 저장된 회원 id로 토큰 2개가 발급된다")
+    @DisplayName("처음 로그인하면 회원과 기본 보관함이 저장되고, 저장된 회원 id로 토큰 2개가 발급된다")
     void firstLogin() throws Exception {
         assertThat(userRepository.count()).isZero();
 
@@ -54,6 +65,8 @@ class KakaoLoginIntegrationTest {
         assertThat(userRepository.count()).isEqualTo(1);
         assertThat(saved.getNickname()).isEqualTo("홍길동");
         assertThat(saved.getCreatedAt()).isNotNull();
+        assertThat(libraryRepository.existsByUserIdAndIsDefaultTrue(saved.getId())).isTrue();
+        assertThat(libraryRepository.count()).isEqualTo(1);
         assertTokensBelongTo(tokens, saved.getId());
     }
 
@@ -67,6 +80,7 @@ class KakaoLoginIntegrationTest {
         MockHttpServletResponse tokens = login("1001", "카카오에서바꾼이름");
 
         assertThat(userRepository.count()).isEqualTo(1);
+        assertThat(libraryRepository.count()).isEqualTo(1);
         assertThat(userRepository.findById(userId).orElseThrow().getNickname()).isEqualTo("홍길동");
         assertTokensBelongTo(tokens, userId);
     }
@@ -105,7 +119,10 @@ class KakaoLoginIntegrationTest {
         String expected = String.valueOf(userId);
         JsonNode body = jsonMapper.readTree(response.getContentAsString());
         assertThat(jwtProvider.parseAccess(body.get("accessToken").asString()).getSubject()).isEqualTo(expected);
-        assertThat(jwtProvider.parseRefresh(response.getCookie("refreshToken").getValue()).getSubject()).isEqualTo(expected);
+        String refreshToken = response.getCookie("refreshToken").getValue();
+        assertThat(jwtProvider.parseRefresh(refreshToken).getSubject()).isEqualTo(expected);
+        // 쿠키로 내려준 리프레시 토큰과 같은 값이 해당 회원 id로 저장된다.
+        verify(refreshTokenRepository).save(userId, refreshToken);
     }
 
     // 카카오 사용자 정보 응답(/v2/user/me)을 받은 뒤 Spring Security가 만드는 인증 객체와 같은 형태
