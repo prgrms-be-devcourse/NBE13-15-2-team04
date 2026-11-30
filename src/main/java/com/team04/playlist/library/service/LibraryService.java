@@ -8,7 +8,10 @@ import com.team04.playlist.library.dto.LibraryResponse;
 import com.team04.playlist.library.entity.Library;
 import com.team04.playlist.library.repository.LibraryPlaylistRepository;
 import com.team04.playlist.library.repository.LibraryRepository;
+import com.team04.playlist.playlist.dto.PlaylistSummaryResponse;
 import com.team04.playlist.playlist.service.PlaylistAccessChecker;
+import com.team04.playlist.playlist.service.PlaylistService;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -26,6 +29,8 @@ public class LibraryService {
     private final LibraryRepository libraryRepository;
     private final LibraryPlaylistRepository libraryPlaylistRepository;
     private final PlaylistAccessChecker playlistAccessChecker;
+    //담긴 플레이리스트 정보·거르기·페이징 (PlaylistService 는 보관함을 참조하지 않아 순환참조 없음)
+    private final PlaylistService playlistService;
 
     //최초 로그인 시 기본 보관함 1개 생성
     @Transactional
@@ -42,6 +47,15 @@ public class LibraryService {
                 Sort.by(Sort.Direction.ASC, "id"));
         return PageResponse.from(libraryRepository.findAllByUserId(userId, pageRequest)
                 .map(LibraryResponse::from));
+    }
+
+    //보관함에 담긴 플레이리스트 조회: 보관함 존재(404) → 보관함 주인(403) → 조회
+    //내가 볼 수 있는 것(공개, 또는 비공개여도 내가 주인·편집자)만, 삭제된 것은 제외 → 담기 기준(getViewable)과 같다
+    public PageResponse<PlaylistSummaryResponse> getLibraryPlaylists(Long userId, Long libraryId, int page, int size) {
+        getOwnedLibrary(libraryId, userId);
+        List<Long> playlistIds = libraryPlaylistRepository.findPlaylistIdsByLibraryId(libraryId);
+        //주인 검사를 통과했으므로 userId = 보관함 주인
+        return playlistService.getVisiblePlaylistsByIds(userId, playlistIds, page, size);
     }
 
     //내 보관함에 담기(멱등): 보관함 존재(404) → 보관함 주인(403) → 플레이리스트 조회 가능(404/403) → 담기

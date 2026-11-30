@@ -5,6 +5,7 @@ import com.team04.playlist.global.response.PageResponse;
 import com.team04.playlist.library.dto.LibraryPlaylistAddResponse;
 import com.team04.playlist.library.dto.LibraryResponse;
 import com.team04.playlist.library.service.LibraryService;
+import com.team04.playlist.playlist.dto.PlaylistSummaryResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -45,6 +46,29 @@ public class LibraryController {
             @Parameter(description = "페이지 번호 (0부터)", example = "0") @RequestParam(defaultValue = "0") int page,
             @Parameter(description = "페이지 크기 (최대 50)", example = "20") @RequestParam(defaultValue = "20") int size) {
         return ResponseEntity.ok(libraryService.getLibraries(Long.valueOf(userId), page, size));
+    }
+
+    @Operation(
+            summary = "보관함에 담긴 플레이리스트",
+            description = "보관함 주인만 가능. 내가 볼 수 있는 플레이리스트(공개, 또는 비공개여도 내가 OWNER·COLLABORATOR)만 "
+                    + "id 오름차순으로 조회합니다. 삭제된 플레이리스트는 제외됩니다.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "조회 성공 (content 에 PlaylistSummaryResponse 목록)",
+                    content = @Content(schema = @Schema(implementation = PageResponse.class))),
+            @ApiResponse(responseCode = "401", description = "UNAUTHORIZED, TOKEN_EXPIRED, INVALID_TOKEN",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "403", description = "NOT_LIBRARY_OWNER",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "404", description = "LIBRARY_NOT_FOUND",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    @GetMapping("/{libraryId}/playlists")
+    public ResponseEntity<PageResponse<PlaylistSummaryResponse>> getLibraryPlaylists(
+            @AuthenticationPrincipal String userId,
+            @Parameter(description = "보관함 ID", example = "1") @PathVariable Long libraryId,
+            @Parameter(description = "페이지 번호 (0부터)", example = "0") @RequestParam(defaultValue = "0") int page,
+            @Parameter(description = "페이지 크기 (최대 50)", example = "20") @RequestParam(defaultValue = "20") int size) {
+        return ResponseEntity.ok(libraryService.getLibraryPlaylists(Long.valueOf(userId), libraryId, page, size));
     }
 
     @Operation(
