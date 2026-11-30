@@ -50,17 +50,21 @@ spring:
     hibernate:
       ddl-auto: none
 
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:6379}
+  cache:
+    # TTL·직렬화·null 캐시 여부는 RedisConfig에서 설정한다. (spring.cache.redis.*는 적용되지 않음)
+    type: redis
+
 playlist:
   jwt:
-    # 로컬 개발용 기본값. 운영 환경에서는 반드시 JWT_SECRET 환경 변수로 덮어쓸 것 (32바이트 이상)
     secret: ${JWT_SECRET:local-dev-only-jwt-secret-change-me-in-production}
     access-seconds: 1800
     refresh-seconds: 1209600 # 14일
   cors:
     origin: ${CORS_ORIGIN:http://127.0.0.1:5173}
   cookie:
-    # 로컬 http 환경에서는 false, 운영(https)에서는 COOKIE_SECURE=true로 덮어쓸 것
     secure: ${COOKIE_SECURE:false}
-    # 쿠키를 쓰는 POST(재발급·로그아웃)를 허용할 Origin 목록 (쉼표로 구분)
-    # localhost와 127.0.0.1은 Origin 문자열이 다르므로 둘 다 등록한다.
     allowed-origins: ${COOKIE_ALLOWED_ORIGINS:http://127.0.0.1:8080,http://localhost:8080,http://127.0.0.1:8000,http://localhost:8000}
