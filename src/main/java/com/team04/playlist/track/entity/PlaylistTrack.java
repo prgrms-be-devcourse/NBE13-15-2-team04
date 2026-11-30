@@ -21,6 +21,10 @@ public class PlaylistTrack {
 
     // 정렬 키 최대 길이 (DB 컬럼 VARCHAR(64))
     public static final int MAX_POSITION_LENGTH = 64;
+    // 정렬 키에 쓰는 글자. DB(ascii_bin)에서 숫자(0~9)가 소문자(a~z)보다 앞에 정렬된다.
+    public static final String POSITION_DIGITS = "0123456789abcdefghijklmnopqrstuvwxyz";
+    // 플레이리스트의 첫 곡 정렬 키
+    public static final String FIRST_POSITION = "a0";
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

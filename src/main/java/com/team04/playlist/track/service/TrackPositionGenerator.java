@@ -2,20 +2,20 @@ package com.team04.playlist.track.service;
 
 import com.team04.playlist.global.exception.BusinessException;
 import com.team04.playlist.global.exception.ErrorCode;
+import com.team04.playlist.track.entity.PlaylistTrack;
 import org.springframework.stereotype.Component;
 
 // 곡 순서를 정하는 정렬 키(a0, a1, ..., az, b0 ...) 생성
-// 정렬 키는 DB에서 글자 순서(ascii_bin)로 정렬된다. 숫자(0~9)가 소문자(a~z)보다 앞에 온다.
+// 사용하는 글자와 첫 키는 PlaylistTrack에 정의된 도메인 규칙을 따른다.
 @Component
 public class TrackPositionGenerator {
 
-    static final String DIGITS = "0123456789abcdefghijklmnopqrstuvwxyz";
-    static final String FIRST_KEY = "a0";
+    private static final String DIGITS = PlaylistTrack.POSITION_DIGITS;
 
     // 마지막 정렬 키 바로 뒤의 키 (곡이 없으면 첫 키)
     public String after(String last) {
         if (last == null) {
-            return FIRST_KEY;
+            return PlaylistTrack.FIRST_POSITION;
         }
         validate(last);
 
