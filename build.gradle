@@ -33,6 +33,10 @@ dependencies {
     //OAuth2
     implementation 'org.springframework.boot:spring-boot-starter-security-oauth2-client'
 
+    //redis
+    implementation 'org.springframework.boot:spring-boot-starter-data-redis'
+    implementation 'org.springframework.boot:spring-boot-starter-cache'
+
     compileOnly 'org.projectlombok:lombok'
     runtimeOnly 'com.mysql:mysql-connector-j'
     annotationProcessor 'org.projectlombok:lombok'
