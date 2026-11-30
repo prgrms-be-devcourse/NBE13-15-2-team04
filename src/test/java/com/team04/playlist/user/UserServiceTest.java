@@ -1,15 +1,22 @@
 package com.team04.playlist.user;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
+import com.team04.playlist.global.exception.BusinessException;
+import com.team04.playlist.global.exception.ErrorCode;
+import com.team04.playlist.user.dto.UserResponse;
 import com.team04.playlist.user.entity.Provider;
 import com.team04.playlist.user.entity.User;
 import java.util.Optional;
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -131,6 +138,104 @@ class UserServiceTest {
                     .hasSize(User.NICKNAME_MAX_LENGTH)
                     .matches(User.DEFAULT_NICKNAME + "[0-9a-f]+");
         }
+    }
+
+    @Nested
+    @DisplayName("내 정보 조회")
+    class GetMe {
+
+        @Test
+        @DisplayName("회원 id로 내 정보를 반환한다")
+        void success() {
+            given(userRepository.findById(7L)).willReturn(Optional.of(user("홍길동")));
+
+            UserResponse response = userService.getMe(7L);
+
+            assertThat(response.nickname()).isEqualTo("홍길동");
+            assertThat(response.provider()).isEqualTo(Provider.KAKAO);
+        }
+
+        @Test
+        @DisplayName("회원이 없으면 USER_NOT_FOUND")
+        void notFound() {
+            given(userRepository.findById(7L)).willReturn(Optional.empty());
+
+            expectError(() -> userService.getMe(7L), ErrorCode.USER_NOT_FOUND);
+        }
+    }
+
+    @Nested
+    @DisplayName("닉네임 수정")
+    class UpdateNickname {
+
+        @Test
+        @DisplayName("겹치지 않는 닉네임이면 앞뒤 공백을 제거해 변경한다")
+        void success() {
+            User me = user("홍길동");
+            given(userRepository.findById(7L)).willReturn(Optional.of(me));
+            given(userRepository.existsByNickname("새닉네임")).willReturn(false);
+
+            UserResponse response = userService.updateNickname(7L, "  새닉네임  ");
+
+            assertThat(me.getNickname()).isEqualTo("새닉네임");
+            assertThat(response.nickname()).isEqualTo("새닉네임");
+        }
+
+        @Test
+        @DisplayName("지금 닉네임과 같으면 중복 검사 없이 그대로 응답한다")
+        void sameNickname() {
+            given(userRepository.findById(7L)).willReturn(Optional.of(user("홍길동")));
+
+            UserResponse response = userService.updateNickname(7L, "홍길동");
+
+            assertThat(response.nickname()).isEqualTo("홍길동");
+            verify(userRepository, never()).existsByNickname(any());
+        }
+
+        @Test
+        @DisplayName("다른 사용자가 쓰는 닉네임이면 DUPLICATE_NICKNAME")
+        void duplicate() {
+            User me = user("홍길동");
+            given(userRepository.findById(7L)).willReturn(Optional.of(me));
+            given(userRepository.existsByNickname("임꺽정")).willReturn(true);
+
+            expectError(() -> userService.updateNickname(7L, "임꺽정"), ErrorCode.DUPLICATE_NICKNAME);
+            assertThat(me.getNickname()).isEqualTo("홍길동");
+        }
+
+        @Test
+        @DisplayName("중복 확인 뒤 다른 사용자가 먼저 저장해 유니크 제약에 걸리면 DUPLICATE_NICKNAME")
+        void raceCondition() {
+            given(userRepository.findById(7L)).willReturn(Optional.of(user("홍길동")));
+            given(userRepository.existsByNickname("임꺽정")).willReturn(false);
+            willThrow(new DataIntegrityViolationException("uk_users_nickname")).given(userRepository).flush();
+
+            expectError(() -> userService.updateNickname(7L, "임꺽정"), ErrorCode.DUPLICATE_NICKNAME);
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"  a  ", "a", "가나다라마바사아자차카타파하가나다라마바사"})
+        @DisplayName("공백을 제거한 닉네임이 2~20자가 아니면 INVALID_INPUT")
+        void invalidLength(String nickname) {
+            given(userRepository.findById(7L)).willReturn(Optional.of(user("홍길동")));
+
+            expectError(() -> userService.updateNickname(7L, nickname), ErrorCode.INVALID_INPUT);
+        }
+
+        @Test
+        @DisplayName("회원이 없으면 USER_NOT_FOUND")
+        void notFound() {
+            given(userRepository.findById(7L)).willReturn(Optional.empty());
+
+            expectError(() -> userService.updateNickname(7L, "새닉네임"), ErrorCode.USER_NOT_FOUND);
+        }
+    }
+
+    private static void expectError(ThrowingCallable call, ErrorCode errorCode) {
+        assertThatThrownBy(call)
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(errorCode);
     }
 
     private static User user(String nickname) {
