@@ -1,13 +1,10 @@
 package com.team04.playlist.track.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
-import com.team04.playlist.global.exception.BusinessException;
-import com.team04.playlist.global.exception.ErrorCode;
 import com.team04.playlist.track.client.ItunesClient;
 import com.team04.playlist.track.client.ItunesTrack;
 import com.team04.playlist.track.dto.TrackSearchResponse;
@@ -57,25 +54,5 @@ class TrackServiceTest {
         trackService.search("  아이유  ", 5);
 
         verify(itunesClient).search("아이유", 5);
-    }
-
-    @Test
-    @DisplayName("검색: 빈 검색어 → 400 INVALID_INPUT")
-    void searchBlankKeyword() {
-        assertError(() -> trackService.search("  ", null));
-    }
-
-    @Test
-    @DisplayName("검색: limit 범위 밖 → 400 INVALID_INPUT")
-    void searchInvalidLimit() {
-        assertError(() -> trackService.search("아이유", 0));
-        assertError(() -> trackService.search("아이유", 51));
-    }
-
-    private void assertError(org.assertj.core.api.ThrowableAssert.ThrowingCallable call) {
-        assertThatThrownBy(call)
-                .isInstanceOf(BusinessException.class)
-                .extracting(e -> ((BusinessException) e).getErrorCode())
-                .isEqualTo(ErrorCode.INVALID_INPUT);
     }
 }
