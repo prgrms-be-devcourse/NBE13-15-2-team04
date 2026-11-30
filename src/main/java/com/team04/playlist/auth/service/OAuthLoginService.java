@@ -1,8 +1,6 @@
 package com.team04.playlist.auth.service;
 
 import com.team04.playlist.auth.dto.LoginTokens;
-import com.team04.playlist.auth.repository.RefreshTokenRepository;
-import com.team04.playlist.global.security.JwtProvider;
 import com.team04.playlist.library.service.LibraryService;
 import com.team04.playlist.user.UserService;
 import com.team04.playlist.user.entity.Provider;
@@ -21,8 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class OAuthLoginService {
 
     private final UserService userService;
-    private final JwtProvider jwtProvider;
-    private final RefreshTokenRepository refreshTokenRepository;
+    private final AuthService authService;
     private final LibraryService libraryService;
 
     // 가입된 사용자면 로그인, 처음이면 가입(+ 기본 보관함 생성)한 뒤 토큰을 발급한다.
@@ -32,22 +29,12 @@ public class OAuthLoginService {
         User user = userService.findByProvider(provider, providerId)
                 .orElseGet(() -> register(provider, providerId, nickname));
 
-        return issueTokens(user.getId());
+        return authService.issueTokens(user.getId());
     }
 
     private User register(Provider provider, String providerId, String nickname) {
         User user = userService.register(provider, providerId, nickname);
         libraryService.createDefaultLibrary(user.getId());
         return user;
-    }
-
-    // 리프레시 토큰은 Redis에 저장해 재발급·로그아웃 때 저장된 값과 비교한다.
-    // 사용자당 하나만 저장하므로 다시 로그인하면 이전 리프레시 토큰은 무효가 된다.
-    private LoginTokens issueTokens(Long userId) {
-        String subject = String.valueOf(userId);
-        String accessToken = jwtProvider.createAccess(subject);
-        String refreshToken = jwtProvider.createRefresh(subject);
-        refreshTokenRepository.save(userId, refreshToken);
-        return new LoginTokens(accessToken, refreshToken);
     }
 }
