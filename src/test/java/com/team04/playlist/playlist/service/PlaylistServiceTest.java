@@ -3,11 +3,14 @@ package com.team04.playlist.playlist.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
+import com.team04.playlist.collaboration.service.CollaboratorReaderService;
 import com.team04.playlist.global.exception.BusinessException;
 import com.team04.playlist.global.exception.ErrorCode;
 import com.team04.playlist.playlist.dto.PlaylistCreateRequest;
@@ -27,6 +30,7 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.test.util.ReflectionTestUtils;
 
 
@@ -39,7 +43,9 @@ class PlaylistServiceTest {
     private final PlaylistAccessChecker accessChecker = mock(PlaylistAccessChecker.class);
     private final UserService userService = mock(UserService.class);
     private final EntityManager entityManager = mock(EntityManager.class);
-    private final PlaylistService playlistService = new PlaylistService(playlistRepository, accessChecker, userService, entityManager);
+    private final CollaboratorReaderService collaboratorReaderService = mock(CollaboratorReaderService.class);
+    private final PlaylistService playlistService =
+            new PlaylistService(playlistRepository, accessChecker, userService, entityManager, collaboratorReaderService);
 
     private final User owner = newUser(OWNER_ID);
 
@@ -131,6 +137,50 @@ class PlaylistServiceTest {
         assertThat(response.content()).extracting("playlistId").containsExactly(PLAYLIST_ID);
         assertThat(response.size()).isEqualTo(50);
         assertThat(response.hasNext()).isFalse();
+    }
+
+    @Test
+    @DisplayName("보관함용 목록: 내가 공동작업자인 id도 함께 넘김, id 오름차순, size 100 → 50")
+    void getVisiblePlaylistsByIds() {
+        Playlist playlist = Playlist.create(owner, "제목", null, true);
+        ReflectionTestUtils.setField(playlist, "id", PLAYLIST_ID);
+        List<Long> ids = List.of(PLAYLIST_ID, 20L);
+        given(collaboratorReaderService.getCollaboratingPlaylistIds(OWNER_ID, ids)).willReturn(List.of(20L));
+        ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
+        given(playlistRepository.findVisibleByIds(eq(ids), eq(OWNER_ID), eq(List.of(20L)), pageable.capture()))
+                .willAnswer(invocation -> new PageImpl<>(List.of(playlist), invocation.getArgument(3), 1));
+
+        var response = playlistService.getVisiblePlaylistsByIds(OWNER_ID, ids, 0, 100);
+
+        assertThat(pageable.getValue().getPageSize()).isEqualTo(50);
+        assertThat(pageable.getValue().getSort()).isEqualTo(Sort.by(Sort.Direction.ASC, "id"));
+        assertThat(response.content()).extracting("playlistId").containsExactly(PLAYLIST_ID);
+        assertThat(response.totalElements()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("보관함용 목록: 빈 id 목록 → 조회 없이 빈 페이지")
+    void getVisiblePlaylistsByEmptyIds() {
+        var response = playlistService.getVisiblePlaylistsByIds(OWNER_ID, List.of(), 0, 20);
+
+        assertThat(response.content()).isEmpty();
+        assertThat(response.totalElements()).isZero();
+        assertThat(response.hasNext()).isFalse();
+        verify(collaboratorReaderService, never()).getCollaboratingPlaylistIds(any(), any());
+        verify(playlistRepository, never()).findVisibleByIds(any(), any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("보관함용 목록: 비로그인 → 공동작업자 조회 없이 공개만")
+    void getVisiblePlaylistsByIdsWithoutLogin() {
+        List<Long> ids = List.of(PLAYLIST_ID);
+        given(playlistRepository.findVisibleByIds(any(), any(), any(), any()))
+                .willAnswer(invocation -> Page.empty(invocation.getArgument(3)));
+
+        playlistService.getVisiblePlaylistsByIds(null, ids, 0, 20);
+
+        verify(collaboratorReaderService, never()).getCollaboratingPlaylistIds(any(), any());
+        verify(playlistRepository).findVisibleByIds(eq(ids), isNull(), eq(List.of()), any());
     }
 
     // OWNER_ID가 만든 10번 플레이리스트를 검사기가 통과시켜 주도록 설정한다
