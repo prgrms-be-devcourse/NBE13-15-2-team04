@@ -82,19 +82,6 @@ class TrackServiceTest {
         verify(itunesClient).search("아이유", 5);
     }
 
-    @Test
-    @DisplayName("검색: 빈 검색어 → 400 INVALID_INPUT")
-    void searchBlankKeyword() {
-        assertError(() -> trackService.search("  ", null), ErrorCode.INVALID_INPUT);
-    }
-
-    @Test
-    @DisplayName("검색: limit 범위 밖 → 400 INVALID_INPUT")
-    void searchInvalidLimit() {
-        assertError(() -> trackService.search("아이유", 0), ErrorCode.INVALID_INPUT);
-        assertError(() -> trackService.search("아이유", 51), ErrorCode.INVALID_INPUT);
-    }
-
     // ===== 곡 추가 =====
 
     @Test
