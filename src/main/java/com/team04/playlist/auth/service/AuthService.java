@@ -40,13 +40,23 @@ public class AuthService {
         return issueTokens(userId);
     }
 
-    //TODO: 저장된 리프레시 토큰 삭제
-    public void logout() {
-
+    // 저장된 값과 같은 리프레시 토큰일 때만 삭제한다.
+    // 쿠키가 없거나 만료·위조됐거나 이미 교체된 토큰이면 아무것도 하지 않는다. (로그아웃은 항상 성공)
+    // 교체된 예전 토큰으로 현재 세션(다른 기기 로그인 등)을 끊을 수 없도록 저장값과 비교한다.
+    public void logout(String refreshToken) {
+        Long userId;
+        try {
+            userId = userIdOf(refreshToken);
+        } catch (BusinessException ex) {
+            return;
+        }
+        refreshTokenRepository.findByUserId(userId)
+                .filter(refreshToken::equals)
+                .ifPresent(saved -> refreshTokenRepository.deleteByUserId(userId));
     }
 
-    // 리프레시 토큰 관련 실패는 원인(만료·위조·형식)과 관계없이 INVALID_REFRESH_TOKEN 하나로 응답한다.
-    // 클라이언트는 이 코드를 받으면 다시 로그인하면 된다.
+    // 리프레시 토큰 관련 실패는 원인(만료·위조·형식)과 관계없이 INVALID_REFRESH_TOKEN 하나로 처리한다.
+    // 재발급에서는 클라이언트가 이 코드를 받으면 다시 로그인하면 된다.
     private Long userIdOf(String refreshToken) {
         try {
             return Long.valueOf(jwtProvider.parseRefresh(refreshToken).getSubject());

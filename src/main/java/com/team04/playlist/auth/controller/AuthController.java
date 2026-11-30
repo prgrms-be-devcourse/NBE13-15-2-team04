@@ -42,11 +42,16 @@ public class AuthController {
         return new TokenResponse(tokens.accessToken());
     }
 
-    @Operation(summary = "로그아웃", description = "저장된 리프레시 토큰을 폐기합니다.")
+    @Operation(summary = "로그아웃",
+            description = "저장된 리프레시 토큰을 폐기하고 refreshToken 쿠키를 삭제합니다. 토큰이 없거나 유효하지 않아도 204로 응답합니다.")
     @SecurityRequirements // 로그인 없이 호출 가능 (리프레시 쿠키로 처리)
     @PostMapping("/logout")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void logout() {
-        throw new UnsupportedOperationException("로그아웃 구현 예정");
+    public void logout(
+            @CookieValue(name = CookieAuthWriter.REFRESH_COOKIE, required = false) String refreshToken,
+            HttpServletResponse response) {
+        authService.logout(refreshToken);
+        // 서버에 저장된 토큰이 없더라도 브라우저의 쿠키는 항상 지운다.
+        cookieAuthWriter.clearRefresh(response);
     }
 }

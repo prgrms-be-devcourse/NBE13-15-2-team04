@@ -105,4 +105,53 @@ class AuthServiceTest {
             verify(refreshTokenRepository, never()).save(any(), any());
         }
     }
+
+    @Nested
+    @DisplayName("로그아웃")
+    class Logout {
+
+        @Test
+        @DisplayName("저장된 값과 같은 리프레시 토큰이면 저장된 토큰을 삭제한다")
+        void success() {
+            String refreshToken = jwtProvider.createRefresh("7");
+            given(refreshTokenRepository.findByUserId(7L)).willReturn(Optional.of(refreshToken));
+
+            authService.logout(refreshToken);
+
+            verify(refreshTokenRepository).deleteByUserId(7L);
+        }
+
+        @Test
+        @DisplayName("저장된 값과 다른 토큰(이미 교체된 토큰)이면 현재 세션을 지우지 않는다")
+        void notMatched() {
+            given(refreshTokenRepository.findByUserId(7L)).willReturn(Optional.of(jwtProvider.createRefresh("7")));
+
+            authService.logout(jwtProvider.createRefresh("7"));
+
+            verify(refreshTokenRepository, never()).deleteByUserId(any());
+        }
+
+        @Test
+        @DisplayName("저장된 토큰이 없어도 예외 없이 끝난다")
+        void notSaved() {
+            given(refreshTokenRepository.findByUserId(7L)).willReturn(Optional.empty());
+
+            authService.logout(jwtProvider.createRefresh("7"));
+
+            verify(refreshTokenRepository, never()).deleteByUserId(any());
+        }
+
+        @Test
+        @DisplayName("쿠키가 없거나 만료·위조된 토큰이면 저장소를 건드리지 않고 예외 없이 끝난다")
+        void invalidToken() {
+            authService.logout(null);
+            authService.logout(new JwtProvider(SECRET, -10, -10).createRefresh("7"));
+            authService.logout(new JwtProvider("another-secret-key-that-is-long-enough-for-hs256", 1800, 1209600)
+                    .createRefresh("7"));
+            authService.logout(jwtProvider.createAccess("7"));
+
+            verify(refreshTokenRepository, never()).findByUserId(any());
+            verify(refreshTokenRepository, never()).deleteByUserId(any());
+        }
+    }
 }
