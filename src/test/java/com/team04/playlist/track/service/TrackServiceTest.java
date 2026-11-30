@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 import com.team04.playlist.global.exception.BusinessException;
@@ -27,6 +28,8 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 class TrackServiceTest {
 
@@ -38,8 +41,11 @@ class TrackServiceTest {
     private final TrackRepository trackRepository = mock(TrackRepository.class);
     private final PlaylistTrackRepository playlistTrackRepository = mock(PlaylistTrackRepository.class);
     private final PlaylistAccessChecker playlistAccessChecker = mock(PlaylistAccessChecker.class);
+    // 트랜잭션 매니저는 가짜로 두고, 트랜잭션 안의 코드만 그대로 실행한다
+    private final TransactionTemplate transactionTemplate = new TransactionTemplate(mock(PlatformTransactionManager.class));
     private final TrackService trackService = new TrackService(
-            itunesClient, trackRepository, playlistTrackRepository, playlistAccessChecker, new TrackPositionGenerator());
+            itunesClient, trackRepository, playlistTrackRepository, playlistAccessChecker,
+            new TrackPositionGenerator(), transactionTemplate);
 
     // ===== 곡 검색 =====
 
@@ -159,15 +165,62 @@ class TrackServiceTest {
     }
 
     @Test
-    @DisplayName("추가: 동시에 같은 자리로 추가되어 유니크 제약에 걸리면 → 409 CONCURRENT_MODIFICATION")
-    void addConflict() {
+    @DisplayName("추가: 정렬 키 충돌이 계속되면 3번 시도 후 409 CONCURRENT_MODIFICATION")
+    void addConflictAfterRetries() {
         givenSavedTrack();
         given(playlistTrackRepository.existsByPlaylistIdAndTrackId(PLAYLIST_ID, 15L)).willReturn(false);
         given(playlistTrackRepository.findTopByPlaylistIdOrderByPositionDesc(PLAYLIST_ID)).willReturn(Optional.empty());
         given(playlistTrackRepository.saveAndFlush(any(PlaylistTrack.class)))
-                .willThrow(new DataIntegrityViolationException("duplicate"));
+                .willThrow(new DataIntegrityViolationException("duplicate position"));
 
         assertError(() -> trackService.addTrack(PLAYLIST_ID, USER_ID, EXTERNAL_ID), ErrorCode.CONCURRENT_MODIFICATION);
+        verify(playlistTrackRepository, times(3)).saveAndFlush(any(PlaylistTrack.class));
+    }
+
+    @Test
+    @DisplayName("추가: 정렬 키 충돌 후 재시도에서 성공하면 정상 추가")
+    void addSucceedsOnRetry() {
+        givenSavedTrack();
+        given(playlistTrackRepository.existsByPlaylistIdAndTrackId(PLAYLIST_ID, 15L)).willReturn(false);
+        given(playlistTrackRepository.findTopByPlaylistIdOrderByPositionDesc(PLAYLIST_ID)).willReturn(Optional.empty());
+        given(playlistTrackRepository.saveAndFlush(any(PlaylistTrack.class)))
+                .willThrow(new DataIntegrityViolationException("duplicate position"))
+                .willAnswer(inv -> inv.getArgument(0));
+        given(playlistTrackRepository.countByPlaylistId(PLAYLIST_ID)).willReturn(2L);
+
+        TrackAddResponse response = trackService.addTrack(PLAYLIST_ID, USER_ID, EXTERNAL_ID);
+
+        assertThat(response.order()).isEqualTo(2);
+        verify(playlistTrackRepository, times(2)).saveAndFlush(any(PlaylistTrack.class));
+    }
+
+    @Test
+    @DisplayName("추가: 같은 곡이 동시에 먼저 담겨 충돌하면 재시도 없이 409 TRACK_ALREADY_IN_PLAYLIST")
+    void addSameTrackConcurrently() {
+        givenSavedTrack();
+        // 처음 확인할 때는 없었는데, 저장 직전에 다른 사람이 먼저 담은 상황
+        given(playlistTrackRepository.existsByPlaylistIdAndTrackId(PLAYLIST_ID, 15L)).willReturn(false, true);
+        given(playlistTrackRepository.findTopByPlaylistIdOrderByPositionDesc(PLAYLIST_ID)).willReturn(Optional.empty());
+        given(playlistTrackRepository.saveAndFlush(any(PlaylistTrack.class)))
+                .willThrow(new DataIntegrityViolationException("duplicate track"));
+
+        assertError(() -> trackService.addTrack(PLAYLIST_ID, USER_ID, EXTERNAL_ID), ErrorCode.TRACK_ALREADY_IN_PLAYLIST);
+        verify(playlistTrackRepository, times(1)).saveAndFlush(any(PlaylistTrack.class));
+    }
+
+    @Test
+    @DisplayName("추가: 같은 새 곡을 다른 사람이 먼저 저장했으면 그 곡을 다시 조회해 사용")
+    void addNewTrackSavedConcurrently() {
+        Track savedByOther = withId(Track.create(EXTERNAL_ID, "밤편지", "아이유", "Palette", "img", "preview", 253000), 15L);
+        given(trackRepository.findByExternalId(EXTERNAL_ID)).willReturn(Optional.empty(), Optional.of(savedByOther));
+        given(itunesClient.lookup(EXTERNAL_ID)).willReturn(Optional.of(
+                new ItunesTrack(EXTERNAL_ID, "밤편지", "아이유", "Palette", "img", "preview", 253000)));
+        given(trackRepository.save(any(Track.class))).willThrow(new DataIntegrityViolationException("duplicate external_id"));
+        givenEmptyPlaylist();
+
+        TrackAddResponse response = trackService.addTrack(PLAYLIST_ID, USER_ID, EXTERNAL_ID);
+
+        assertThat(response.trackId()).isEqualTo(15L);
     }
 
     // ===== 도우미 =====

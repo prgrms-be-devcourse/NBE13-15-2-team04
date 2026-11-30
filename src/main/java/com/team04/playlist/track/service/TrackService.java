@@ -14,7 +14,7 @@ import com.team04.playlist.track.repository.TrackRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.List;
 
@@ -22,11 +22,15 @@ import java.util.List;
 @RequiredArgsConstructor
 public class TrackService {
 
+    // 정렬 키 충돌 시 곡 추가를 다시 시도하는 최대 횟수
+    private static final int MAX_ADD_ATTEMPTS = 3;
+
     private final ItunesClient itunesClient;
     private final TrackRepository trackRepository;
     private final PlaylistTrackRepository playlistTrackRepository;
     private final PlaylistAccessChecker playlistAccessChecker;
     private final TrackPositionGenerator positionGenerator;
+    private final TransactionTemplate transactionTemplate;
 
     // 검색어로 iTunes 곡 검색, 필수 정보가 없는 곡은 제외 (검색어·limit 검증은 컨트롤러에서)
     public List<TrackSearchResponse> search(String keyword, Integer limit) {
@@ -39,11 +43,27 @@ public class TrackService {
     }
 
     // 플레이리스트 맨 뒤에 곡 추가 (편집 권한: OWNER, COLLABORATOR)
-    @Transactional
+    // iTunes 호출은 DB 트랜잭션 밖에서 하고, 저장만 짧은 트랜잭션으로 처리한다.
     public TrackAddResponse addTrack(Long playlistId, Long userId, Long externalId) {
         playlistAccessChecker.getEditable(playlistId, userId);
-
         Track track = findOrSaveTrack(externalId);
+
+        // 동시에 같은 자리로 추가되면 정렬 키 유니크 제약에 걸린다 → 마지막 키를 다시 읽어 재시도
+        for (int attempt = 1; attempt <= MAX_ADD_ATTEMPTS; attempt++) {
+            try {
+                return transactionTemplate.execute(status -> appendTrack(playlistId, track, userId));
+            } catch (DataIntegrityViolationException e) {
+                // 같은 곡이 먼저 담겨서 걸린 것이면 재시도하지 않는다
+                if (playlistTrackRepository.existsByPlaylistIdAndTrackId(playlistId, track.getId())) {
+                    throw new BusinessException(ErrorCode.TRACK_ALREADY_IN_PLAYLIST);
+                }
+            }
+        }
+        throw new BusinessException(ErrorCode.CONCURRENT_MODIFICATION);
+    }
+
+    // 트랜잭션 안에서 실행: 중복 확인 → 맨 뒤 정렬 키 계산 → 저장
+    private TrackAddResponse appendTrack(Long playlistId, Track track, Long userId) {
         if (playlistTrackRepository.existsByPlaylistIdAndTrackId(playlistId, track.getId())) {
             throw new BusinessException(ErrorCode.TRACK_ALREADY_IN_PLAYLIST);
         }
@@ -51,10 +71,9 @@ public class TrackService {
         String lastPosition = playlistTrackRepository.findTopByPlaylistIdOrderByPositionDesc(playlistId)
                 .map(PlaylistTrack::getPosition)
                 .orElse(null);
-        PlaylistTrack playlistTrack = PlaylistTrack.create(
-                playlistId, track, positionGenerator.after(lastPosition), userId);
+        PlaylistTrack saved = playlistTrackRepository.saveAndFlush(PlaylistTrack.create(
+                playlistId, track, positionGenerator.after(lastPosition), userId));
 
-        PlaylistTrack saved = saveOrConflict(playlistTrack);
         long order = playlistTrackRepository.countByPlaylistId(playlistId);
         return TrackAddResponse.of(saved, order);
     }
@@ -62,27 +81,26 @@ public class TrackService {
     // 이미 저장된 곡이면 재사용, 없으면 iTunes에서 조회해 저장
     private Track findOrSaveTrack(Long externalId) {
         return trackRepository.findByExternalId(externalId)
-                .orElseGet(() -> {
-                    ItunesTrack found = itunesClient.lookup(externalId)
-                            .orElseThrow(() -> new BusinessException(ErrorCode.TRACK_NOT_FOUND));
-                    return trackRepository.save(Track.create(
-                            found.trackId(),
-                            found.trackName(),
-                            found.artistName(),
-                            found.collectionName(),
-                            found.artworkUrl100(),
-                            found.previewUrl(),
-                            found.trackTimeMillis()
-                    ));
-                });
+                .orElseGet(() -> saveNewTrack(externalId));
     }
 
-    // 동시에 같은 자리로 추가되면 유니크 제약(같은 곡, 같은 정렬 키)에 걸림 → 409
-    private PlaylistTrack saveOrConflict(PlaylistTrack playlistTrack) {
+    private Track saveNewTrack(Long externalId) {
+        ItunesTrack found = itunesClient.lookup(externalId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.TRACK_NOT_FOUND));
         try {
-            return playlistTrackRepository.saveAndFlush(playlistTrack);
+            return trackRepository.save(Track.create(
+                    found.trackId(),
+                    found.trackName(),
+                    found.artistName(),
+                    found.collectionName(),
+                    found.artworkUrl100(),
+                    found.previewUrl(),
+                    found.trackTimeMillis()
+            ));
         } catch (DataIntegrityViolationException e) {
-            throw new BusinessException(ErrorCode.CONCURRENT_MODIFICATION);
+            // 다른 사람이 같은 곡을 먼저 저장했으면 그 곡을 사용한다
+            return trackRepository.findByExternalId(externalId)
+                    .orElseThrow(() -> new BusinessException(ErrorCode.CONCURRENT_MODIFICATION));
         }
     }
 }
