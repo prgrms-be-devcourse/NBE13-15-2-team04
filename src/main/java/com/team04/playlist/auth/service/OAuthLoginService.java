@@ -37,8 +37,7 @@ public class OAuthLoginService {
 
     private User register(Provider provider, String providerId, String nickname) {
         User user = userService.register(provider, providerId, nickname);
-        // TODO: 보관함(LibraryService) 머지 후 기본 보관함 생성
-         libraryService.createDefaultLibrary(user.getId());
+        libraryService.createDefaultLibrary(user.getId());
         return user;
     }
 

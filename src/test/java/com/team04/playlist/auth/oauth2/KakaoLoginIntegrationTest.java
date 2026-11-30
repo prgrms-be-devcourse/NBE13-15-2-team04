@@ -5,6 +5,7 @@ import static org.mockito.Mockito.verify;
 
 import com.team04.playlist.auth.repository.RefreshTokenRepository;
 import com.team04.playlist.global.security.JwtProvider;
+import com.team04.playlist.library.repository.LibraryRepository;
 import com.team04.playlist.user.UserRepository;
 import com.team04.playlist.user.entity.Provider;
 import com.team04.playlist.user.entity.User;
@@ -42,6 +43,9 @@ class KakaoLoginIntegrationTest {
     private UserRepository userRepository;
 
     @Autowired
+    private LibraryRepository libraryRepository;
+
+    @Autowired
     private JwtProvider jwtProvider;
 
     @Autowired
@@ -51,7 +55,7 @@ class KakaoLoginIntegrationTest {
     private RefreshTokenRepository refreshTokenRepository;
 
     @Test
-    @DisplayName("처음 로그인하면 회원으로 저장되고, 저장된 회원 id로 토큰 2개가 발급된다")
+    @DisplayName("처음 로그인하면 회원과 기본 보관함이 저장되고, 저장된 회원 id로 토큰 2개가 발급된다")
     void firstLogin() throws Exception {
         assertThat(userRepository.count()).isZero();
 
@@ -61,6 +65,8 @@ class KakaoLoginIntegrationTest {
         assertThat(userRepository.count()).isEqualTo(1);
         assertThat(saved.getNickname()).isEqualTo("홍길동");
         assertThat(saved.getCreatedAt()).isNotNull();
+        assertThat(libraryRepository.existsByUserIdAndIsDefaultTrue(saved.getId())).isTrue();
+        assertThat(libraryRepository.count()).isEqualTo(1);
         assertTokensBelongTo(tokens, saved.getId());
     }
 
@@ -74,6 +80,7 @@ class KakaoLoginIntegrationTest {
         MockHttpServletResponse tokens = login("1001", "카카오에서바꾼이름");
 
         assertThat(userRepository.count()).isEqualTo(1);
+        assertThat(libraryRepository.count()).isEqualTo(1);
         assertThat(userRepository.findById(userId).orElseThrow().getNickname()).isEqualTo("홍길동");
         assertTokensBelongTo(tokens, userId);
     }
