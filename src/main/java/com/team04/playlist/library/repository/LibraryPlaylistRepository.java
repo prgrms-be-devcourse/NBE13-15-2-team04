@@ -1,6 +1,7 @@
 package com.team04.playlist.library.repository;
 
 import com.team04.playlist.library.entity.LibraryPlaylist;
+import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -15,10 +16,15 @@ public interface LibraryPlaylistRepository extends JpaRepository<LibraryPlaylist
     //totalElements, hasNext 필요하니 Page로 받는다
     Page<LibraryPlaylist> findAllByLibraryId(Long libraryId, Pageable pageable);
 
-    //db에 있는 행을 삭제해야, 사용자에게 안 보여지게 된다.
-    //빼기는 library_playlist의 연결 행만 지우고, 플레이리스트(playlist)와 담긴 곡(playlist_track)은 그대로 남는다.
+    long deleteByLibraryIdAndPlaylistId(Long libraryId, Long playlistId);
+
+    //보관함에 담긴 플레이리스트 id 목록 (거르기·페이징은 playlist 쪽에서 한 번에 처리)
+    @Query("SELECT lp.playlistId FROM LibraryPlaylist lp WHERE lp.library.id = :libraryId")
+    List<Long> findPlaylistIdsByLibraryId(@Param("libraryId") Long libraryId);
+
+    //내 보관함에 담기(멱등). 유니크(library_id, playlist_id) 중복이면 예외 없이 무시 → 동시에 두 번 눌러도 안전
     @Modifying
-    @Query("DELETE FROM LibraryPlaylist lp WHERE lp.libraryId = :libraryId AND lp.playlistId = :playlistId")
-    int deleteByLibraryIdAndPlaylistId(@Param("libraryId") Long libraryId,
-                                       @Param("playlistId") Long playlistId);
+    @Query(value = "INSERT IGNORE INTO library_playlist (library_id, playlist_id) VALUES (:libraryId, :playlistId)",
+            nativeQuery = true)
+    int insertIgnore(@Param("libraryId") Long libraryId, @Param("playlistId") Long playlistId);
 }
