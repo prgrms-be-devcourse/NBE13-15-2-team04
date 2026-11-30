@@ -21,4 +21,7 @@ public interface PlaylistTrackRepository extends JpaRepository<PlaylistTrack, Lo
 
     // 마지막 순서의 곡 조회 (맨 뒤에 추가할 때)
     Optional<PlaylistTrack> findTopByPlaylistIdOrderByPositionDesc(Long playlistId);
+
+    // 플레이리스트에 담긴 곡 수 (추가한 곡의 순번 계산)
+    long countByPlaylistId(Long playlistId);
 }
