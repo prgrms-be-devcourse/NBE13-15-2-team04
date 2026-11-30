@@ -19,7 +19,7 @@ import com.team04.playlist.playlist.dto.PlaylistSort;
 import com.team04.playlist.playlist.dto.PlaylistUpdateRequest;
 import com.team04.playlist.playlist.entity.Playlist;
 import com.team04.playlist.playlist.repository.PlaylistRepository;
-import com.team04.playlist.user.UserService;
+import com.team04.playlist.user.service.UserService;
 import com.team04.playlist.user.entity.Provider;
 import com.team04.playlist.user.entity.User;
 import jakarta.persistence.EntityManager;

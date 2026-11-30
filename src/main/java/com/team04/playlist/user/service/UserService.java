@@ -1,4 +1,4 @@
-package com.team04.playlist.user;
+package com.team04.playlist.user.service;
 
 import com.team04.playlist.global.exception.BusinessException;
 import com.team04.playlist.global.exception.ErrorCode;
@@ -6,6 +6,7 @@ import com.team04.playlist.user.dto.UserResponse;
 import com.team04.playlist.user.dto.UserSummary;
 import com.team04.playlist.user.entity.Provider;
 import com.team04.playlist.user.entity.User;
+import com.team04.playlist.user.repository.UserRepository;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;

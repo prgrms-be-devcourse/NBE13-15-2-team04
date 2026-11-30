@@ -1,4 +1,4 @@
-package com.team04.playlist.user;
+package com.team04.playlist.user.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -14,6 +14,7 @@ import com.team04.playlist.global.exception.ErrorCode;
 import com.team04.playlist.user.dto.UserResponse;
 import com.team04.playlist.user.entity.Provider;
 import com.team04.playlist.user.entity.User;
+import com.team04.playlist.user.repository.UserRepository;
 import java.util.Optional;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.springframework.dao.DataIntegrityViolationException;

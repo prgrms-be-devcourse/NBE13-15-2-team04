@@ -1,4 +1,4 @@
-package com.team04.playlist.user;
+package com.team04.playlist.user.repository;
 
 import com.team04.playlist.user.entity.Provider;
 import com.team04.playlist.user.entity.User;
