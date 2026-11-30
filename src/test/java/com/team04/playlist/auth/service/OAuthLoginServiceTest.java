@@ -31,7 +31,7 @@ class OAuthLoginServiceTest {
     private final LibraryService libraryService = mock(LibraryService.class);
     private final JwtProvider jwtProvider = new JwtProvider(SECRET, 1800, 1209600);
     private final OAuthLoginService oAuthLoginService =
-            new OAuthLoginService(userService, jwtProvider, refreshTokenRepository, libraryService);
+            new OAuthLoginService(userService, new AuthService(jwtProvider, refreshTokenRepository), libraryService);
 
     @Test
     @DisplayName("이미 가입한 사용자면 새로 가입시키지 않고(기본 보관함도 만들지 않고) 그 회원 id로 토큰을 발급한다")
