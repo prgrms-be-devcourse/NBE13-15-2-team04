@@ -2,14 +2,13 @@ package com.team04.playlist.auth.oauth2;
 
 
 import com.team04.playlist.auth.cookie.CookieAuthWriter;
+import com.team04.playlist.auth.dto.LoginTokens;
 import com.team04.playlist.auth.dto.TokenResponse;
+import com.team04.playlist.auth.service.OAuthLoginService;
 import com.team04.playlist.global.exception.BusinessException;
 import com.team04.playlist.global.exception.ErrorCode;
 import com.team04.playlist.global.exception.ErrorResponse;
-import com.team04.playlist.global.security.JwtProvider;
-import com.team04.playlist.user.UserService;
 import com.team04.playlist.user.entity.Provider;
-import com.team04.playlist.user.entity.User;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
@@ -30,8 +29,7 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class KakaoOAuthSuccessHandler implements AuthenticationSuccessHandler {
 
-    private final UserService userService;
-    private final JwtProvider jwtProvider;
+    private final OAuthLoginService oAuthLoginService;
     private final JsonMapper jsonMapper;
     private final CookieAuthWriter cookieAuthWriter;
 
@@ -49,23 +47,18 @@ public class KakaoOAuthSuccessHandler implements AuthenticationSuccessHandler {
             return;
         }
 
-        User user;
+        LoginTokens tokens;
         try {
-            user = this.userService.findOrCreate(Provider.KAKAO, kakaoId, nickname(oauth));
+            tokens = this.oAuthLoginService.login(Provider.KAKAO, kakaoId, nickname(oauth));
         } catch (BusinessException ex) {
-            log.warn("OAuth2 user link failed: {}", ex.getErrorCode());
+            log.warn("OAuth2 login processing failed: {}", ex.getErrorCode());
             writeError(response, ex.getErrorCode());
             return;
         } catch (RuntimeException ex) {
-            log.error("OAuth2 user link failed", ex);
+            log.error("OAuth2 login processing failed", ex);
             writeError(response, ErrorCode.INTERNAL_SERVER_ERROR);
             return;
         }
-
-        String userId = String.valueOf(user.getId());
-        String accessToken = this.jwtProvider.createAccess(userId);
-        String refreshToken = this.jwtProvider.createRefresh(userId);
-        // TODO: 재발급/로그아웃 검증을 위해 refresh 토큰을 Redis에 저장
 
         // 토큰이 담긴 응답은 캐시되지 않도록 한다.
         response.setHeader("Cache-Control", "no-store");
@@ -73,8 +66,8 @@ public class KakaoOAuthSuccessHandler implements AuthenticationSuccessHandler {
         //       reissue 구현 시 프론트로 302 리다이렉트하는 방식으로 바꾸고, 토큰 전달 방법을 함께 결정한다.
         // 리프레시 토큰은 httpOnly 쿠키로, 액세스 토큰만 바디로 내려준다.
         // 쿠키 헤더는 바디를 쓰기 전에 추가해야 응답에 포함된다.
-        this.cookieAuthWriter.writeRefresh(response, refreshToken);
-        writeJson(response, HttpServletResponse.SC_OK, new TokenResponse(accessToken));
+        this.cookieAuthWriter.writeRefresh(response, tokens.refreshToken());
+        writeJson(response, HttpServletResponse.SC_OK, new TokenResponse(tokens.accessToken()));
     }
 
     private void writeError(HttpServletResponse response, ErrorCode errorCode) throws IOException {

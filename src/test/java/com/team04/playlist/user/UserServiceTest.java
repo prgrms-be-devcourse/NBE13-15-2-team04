@@ -34,15 +34,15 @@ class UserServiceTest {
     private UserService userService;
 
     @Test
-    @DisplayName("이미 가입한 사용자면 저장하지 않고 기존 사용자를 반환한다")
-    void existingUser() {
+    @DisplayName("소셜 계정으로 가입한 사용자를 찾는다")
+    void findByProvider() {
         User existing = user("홍길동");
         given(userRepository.findByProviderAndProviderId(Provider.KAKAO, KAKAO_ID))
                 .willReturn(Optional.of(existing));
 
-        User result = userService.findOrCreate(Provider.KAKAO, KAKAO_ID, "다른닉네임");
+        Optional<User> result = userService.findByProvider(Provider.KAKAO, KAKAO_ID);
 
-        assertThat(result).isSameAs(existing);
+        assertThat(result).containsSame(existing);
         verify(userRepository, never()).save(any());
     }
 
@@ -52,8 +52,6 @@ class UserServiceTest {
 
         @BeforeEach
         void setUp() {
-            given(userRepository.findByProviderAndProviderId(Provider.KAKAO, KAKAO_ID))
-                    .willReturn(Optional.empty());
             given(userRepository.save(any(User.class))).willAnswer(invocation -> invocation.getArgument(0));
         }
 
@@ -62,7 +60,7 @@ class UserServiceTest {
         void unique() {
             given(userRepository.existsByNickname("홍길동")).willReturn(false);
 
-            User result = userService.findOrCreate(Provider.KAKAO, KAKAO_ID, "  홍길동 ");
+            User result = userService.register(Provider.KAKAO, KAKAO_ID, "  홍길동 ");
 
             assertThat(result.getNickname()).isEqualTo("홍길동");
             assertThat(result.getProvider()).isEqualTo(Provider.KAKAO);
@@ -76,7 +74,7 @@ class UserServiceTest {
         void blank(String nickname) {
             given(userRepository.existsByNickname(User.DEFAULT_NICKNAME)).willReturn(false);
 
-            User result = userService.findOrCreate(Provider.KAKAO, KAKAO_ID, nickname);
+            User result = userService.register(Provider.KAKAO, KAKAO_ID, nickname);
 
             assertThat(result.getNickname()).isEqualTo(User.DEFAULT_NICKNAME);
         }
@@ -87,7 +85,7 @@ class UserServiceTest {
             String nickname = "가".repeat(19) + "😀😀";
             given(userRepository.existsByNickname(anyString())).willReturn(false);
 
-            User result = userService.findOrCreate(Provider.KAKAO, KAKAO_ID, nickname);
+            User result = userService.register(Provider.KAKAO, KAKAO_ID, nickname);
 
             String saved = result.getNickname();
             assertThat(saved.codePointCount(0, saved.length())).isEqualTo(User.NICKNAME_MAX_LENGTH);
@@ -101,7 +99,7 @@ class UserServiceTest {
             given(userRepository.existsByNickname(org.mockito.ArgumentMatchers.matches("홍길동\\d{4}")))
                     .willReturn(false);
 
-            User result = userService.findOrCreate(Provider.KAKAO, KAKAO_ID, "홍길동");
+            User result = userService.register(Provider.KAKAO, KAKAO_ID, "홍길동");
 
             assertThat(result.getNickname()).matches("홍길동[1-9]\\d{3}");
         }
@@ -114,7 +112,7 @@ class UserServiceTest {
             given(userRepository.existsByNickname(org.mockito.ArgumentMatchers.matches("a{16}\\d{4}")))
                     .willReturn(false);
 
-            User result = userService.findOrCreate(Provider.KAKAO, KAKAO_ID, "a".repeat(25));
+            User result = userService.register(Provider.KAKAO, KAKAO_ID, "a".repeat(25));
 
             assertThat(result.getNickname())
                     .hasSize(User.NICKNAME_MAX_LENGTH)
@@ -126,7 +124,7 @@ class UserServiceTest {
         void allRetriesCollide() {
             given(userRepository.existsByNickname(anyString())).willReturn(true);
 
-            User result = userService.findOrCreate(Provider.KAKAO, KAKAO_ID, "홍길동");
+            User result = userService.register(Provider.KAKAO, KAKAO_ID, "홍길동");
 
             assertThat(result.getNickname())
                     .startsWith(User.DEFAULT_NICKNAME)
