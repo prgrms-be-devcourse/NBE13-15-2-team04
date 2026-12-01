@@ -79,7 +79,7 @@ public class PlaylistController {
 
     @Operation(
             summary = "플레이리스트 수정",
-            description = "OWNER만 가능. 보낸 값만 바꾸고, 보내지 않은 값은 그대로 둡니다.")
+            description = "Owner만 가능. 보낸 값만 바꾸고, 보내지 않은 값은 그대로 둡니다.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "수정 완료",
                     content = @Content(schema = @Schema(implementation = PlaylistResponse.class))),
@@ -103,7 +103,7 @@ public class PlaylistController {
 
     @Operation(
             summary = "플레이리스트 삭제",
-            description = "OWNER만 가능. 소프트 삭제라 데이터는 남지만, 이후 모든 조회에서 없는 것으로 취급합니다.")
+            description = "Owner만 가능. 소프트 삭제라 데이터는 남지만, 이후 모든 조회에서 없는 것으로 취급합니다.")
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "삭제 완료"),
             @ApiResponse(responseCode = "401", description = "UNAUTHORIZED, TOKEN_EXPIRED, INVALID_TOKEN",

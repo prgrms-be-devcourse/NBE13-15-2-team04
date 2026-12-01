@@ -15,7 +15,7 @@ public record InviteInfoResponse(
         @Schema(description = "플레이리스트 제목", example = "테스트 플레이리스트 1")
         String title,
 
-        @Schema(description = "만든 사람(OWNER) 닉네임", example = "user1")
+        @Schema(description = "만든 사람(Owner) 닉네임", example = "user1")
         String ownerNickname,
 
         @Schema(description = "링크 만료 시각", example = "2026-11-28T09:56:31")
