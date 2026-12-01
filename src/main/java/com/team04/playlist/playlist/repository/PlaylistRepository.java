@@ -32,6 +32,10 @@ public interface PlaylistRepository extends JpaRepository<Playlist, Long> {
     Page<Playlist> findVisibleByIds(@Param("ids") Collection<Long> ids, @Param("userId") Long userId,
                                     @Param("collaboratingIds") Collection<Long> collaboratingIds, Pageable pageable);
 
+    // 내가 만든 목록. 비공개 포함, 삭제된 것 제외. owner 조인으로 닉네임 N+1 방지
+    @EntityGraph(attributePaths = "owner")
+    Page<Playlist> findByOwnerIdAndDeletedAtIsNull(Long ownerId, Pageable pageable);
+
     @Modifying
     @Query("update Playlist p set p.likeCount = p.likeCount + 1, p.updatedAt = p.updatedAt "
             + "where p.id = :id and p.deletedAt is null")

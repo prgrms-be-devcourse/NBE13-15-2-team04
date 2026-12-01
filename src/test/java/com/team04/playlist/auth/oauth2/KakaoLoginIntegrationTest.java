@@ -6,7 +6,7 @@ import static org.mockito.Mockito.verify;
 import com.team04.playlist.auth.repository.RefreshTokenRepository;
 import com.team04.playlist.global.security.JwtProvider;
 import com.team04.playlist.library.repository.LibraryRepository;
-import com.team04.playlist.user.UserRepository;
+import com.team04.playlist.user.repository.UserRepository;
 import com.team04.playlist.user.entity.Provider;
 import com.team04.playlist.user.entity.User;
 import java.util.List;
