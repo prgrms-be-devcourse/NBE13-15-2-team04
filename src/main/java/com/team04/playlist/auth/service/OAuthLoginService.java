@@ -2,7 +2,7 @@ package com.team04.playlist.auth.service;
 
 import com.team04.playlist.auth.dto.LoginTokens;
 import com.team04.playlist.library.service.LibraryService;
-import com.team04.playlist.user.UserService;
+import com.team04.playlist.user.service.UserService;
 import com.team04.playlist.user.entity.Provider;
 import com.team04.playlist.user.entity.User;
 import lombok.RequiredArgsConstructor;

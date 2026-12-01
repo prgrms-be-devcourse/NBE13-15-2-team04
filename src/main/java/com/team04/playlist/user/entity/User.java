@@ -22,6 +22,7 @@ import java.time.LocalDateTime;
 )
 public class User {
 
+    public static final int NICKNAME_MIN_LENGTH = 2;
     public static final int NICKNAME_MAX_LENGTH = 20;
     public static final String DEFAULT_NICKNAME = "user";
 

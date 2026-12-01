@@ -22,4 +22,9 @@ public class CollaboratorReaderService {
     public List<Long> getCollaboratingPlaylistIds(Long userId, Collection<Long> playlistIds) {
         return collaboratorRepository.findPlaylistIdsByUserIdAndPlaylistIdIn(userId, playlistIds);
     }
+
+    // 내가 편집자로 참여 중인 플레이리스트 id 전체
+    public List<Long> getCollaboratingPlaylistIds(Long userId) {
+        return collaboratorRepository.findPlaylistIdsByUserId(userId);
+    }
 }
