@@ -75,7 +75,6 @@ public class PlaylistService {
 
     // 랭킹용 좋아요 Top 100. 공개·삭제 안 된 것만, 좋아요 많은 순 → 최신 순 → id 순 (공개 목록 likes 정렬과 같음)
     // 한 번에 조회해야 중간에 순위가 바뀌어도 빠지거나 겹치는 항목이 없다
-    @Transactional(readOnly = true)
     public List<PlaylistSummaryResponse> getTop100LikedPublicPlaylists() {
         return playlistRepository.findTop100ByIsPublicTrueAndDeletedAtIsNull(PlaylistSort.LIKES.toSort()).stream()
                 .map(PlaylistSummaryResponse::from)

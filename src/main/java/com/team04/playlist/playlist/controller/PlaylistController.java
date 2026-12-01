@@ -16,6 +16,7 @@ import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -79,6 +80,18 @@ public class PlaylistController {
             @Parameter(description = "페이지 크기 (최대 50)", example = "20") @RequestParam(defaultValue = "20") int size) {
         PageResponse<PlaylistSummaryResponse> response = playlistService.getPublicPlaylists(PlaylistSort.from(sort), page, size);
         return ResponseEntity.ok(response);
+    }
+
+    @Operation(
+            summary = "좋아요 랭킹 Top 100",
+            description = "로그인 없이 조회 가능. 공개·삭제되지 않은 플레이리스트를 좋아요 많은 순(같으면 최신 순)으로 "
+                    + "최대 100개 응답합니다. items 의 0번이 1위입니다. 결과는 10분 동안 캐시됩니다.")
+    @SecurityRequirements
+    @ApiResponse(responseCode = "200", description = "조회 성공",
+            content = @Content(schema = @Schema(implementation = RankingResponse.class)))
+    @GetMapping("/ranking")
+    public ResponseEntity<RankingResponse> getRanking() {
+        return ResponseEntity.ok(rankingService.getTop100());
     }
 
     @Operation(
