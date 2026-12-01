@@ -33,6 +33,7 @@ public enum ErrorCode {
     TRACK_NOT_FOUND(HttpStatus.NOT_FOUND, "곡을 찾을 수 없습니다."),
     TRACK_NOT_IN_PLAYLIST(HttpStatus.NOT_FOUND, "플레이리스트에 담기지 않은 곡입니다."),
     COLLABORATOR_NOT_FOUND(HttpStatus.NOT_FOUND, "편집자를 찾을 수 없습니다."),
+    INVITE_NOT_FOUND(HttpStatus.NOT_FOUND, "초대 링크를 찾을 수 없습니다."),
     LIBRARY_NOT_FOUND(HttpStatus.NOT_FOUND, "보관함을 찾을 수 없습니다."),
     API_NOT_FOUND(HttpStatus.NOT_FOUND, "존재하지 않는 API입니다."),
 
@@ -45,6 +46,9 @@ public enum ErrorCode {
     DUPLICATE_NICKNAME(HttpStatus.CONFLICT, "이미 사용 중인 닉네임입니다."),
     DUPLICATE_LIBRARY_NAME(HttpStatus.CONFLICT, "같은 이름의 보관함이 이미 존재합니다."),
     CONCURRENT_MODIFICATION(HttpStatus.CONFLICT, "다른 사용자의 변경과 충돌했습니다. 다시 시도해 주세요."),
+
+    // 410 GONE
+    INVITE_EXPIRED(HttpStatus.GONE, "만료된 초대 링크입니다."),
 
     // 500 INTERNAL_SERVER_ERROR
     INTERNAL_SERVER_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "서버 내부 오류가 발생했습니다."),

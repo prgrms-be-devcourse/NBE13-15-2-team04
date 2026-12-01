@@ -140,9 +140,9 @@ class PlaylistServiceTest {
     }
 
     @Test
-    @DisplayName("보관함용 목록: 내가 공동작업자인 id도 함께 넘김, id 오름차순, size 100 → 50")
+    @DisplayName("보관함용 목록: 내가 공동작업자인 id도 함께 넘김, id 오름차순, size 100 → 50, 내 비공개는 isPublic false")
     void getVisiblePlaylistsByIds() {
-        Playlist playlist = Playlist.create(owner, "제목", null, true);
+        Playlist playlist = Playlist.create(owner, "제목", null, false);
         ReflectionTestUtils.setField(playlist, "id", PLAYLIST_ID);
         List<Long> ids = List.of(PLAYLIST_ID, 20L);
         given(collaboratorReaderService.getCollaboratingPlaylistIds(OWNER_ID, ids)).willReturn(List.of(20L));
@@ -155,6 +155,7 @@ class PlaylistServiceTest {
         assertThat(pageable.getValue().getPageSize()).isEqualTo(50);
         assertThat(pageable.getValue().getSort()).isEqualTo(Sort.by(Sort.Direction.ASC, "id"));
         assertThat(response.content()).extracting("playlistId").containsExactly(PLAYLIST_ID);
+        assertThat(response.content()).extracting("isPublic").containsExactly(false);
         assertThat(response.totalElements()).isEqualTo(1);
     }
 

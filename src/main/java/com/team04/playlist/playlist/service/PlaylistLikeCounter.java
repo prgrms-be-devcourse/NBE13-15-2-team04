@@ -9,18 +9,20 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
-@Transactional
+@Transactional(readOnly = true)
 public class PlaylistLikeCounter {
 
     private final PlaylistRepository playlistRepository;
 
     // +1 후 좋아요 수 반환
+    @Transactional
     public int increaseLikeCount(Long playlistId) {
         playlistRepository.increaseLikeCount(playlistId);
         return currentLikeCount(playlistId);
     }
 
     // -1 (삭제된 플리도 404 없이 처리)
+    @Transactional
     public void decreaseLikeCount(Long playlistId) {
         playlistRepository.decreaseLikeCount(playlistId);
     }
