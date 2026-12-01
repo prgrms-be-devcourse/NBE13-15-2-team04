@@ -15,11 +15,11 @@
 - **공개와 탐색**: 플레이리스트를 공개로 두면 누구나 볼 수 있고, 최신순·좋아요순 목록과 좋아요 Top 100 랭킹으로 다른 사람의 플레이리스트를 찾아볼 수 있습니다.
 - **좋아요와 보관함**: 마음에 드는 플레이리스트에 좋아요를 누르고, 이름을 붙인 보관함에 나눠 담아 둘 수 있습니다. 가입하면 기본 보관함이 하나 만들어집니다.
 
-### 사용자 역할
+### 사용자 권한
 
-역할은 플레이리스트마다 정해집니다. 같은 사용자도 자신이 만든 플레이리스트에서는 OWNER, 초대받은 플레이리스트에서는 COLLABORATOR입니다.
+권한은 플레이리스트마다 정해집니다. 같은 사용자도 자신이 만든 플레이리스트에서는 OWNER, 초대받은 플레이리스트에서는 COLLABORATOR입니다.
 
-| 역할 | 설명 | 할 수 있는 일 |
+| 권한 | 설명 | 할 수 있는 일 |
 |---|---|---|
 | OWNER | 플레이리스트를 만든 사람 | 정보 수정·삭제, 초대 링크 생성, 편집자 내보내기, 곡 편집 |
 | COLLABORATOR | 초대 링크를 수락한 편집자 | 곡 추가·삭제·순서 변경 |
@@ -29,9 +29,18 @@
 
 ### 기술 구성
 
-Java 21과 Spring Boot 4 기반의 REST API 서버입니다. 로그인은 카카오 소셜 로그인으로 하고 이후 요청은 JWT로 인증합니다. 데이터는 MySQL에 저장하며, Redis는 리프레시 토큰 보관과 좋아요 랭킹 캐시에 사용합니다.
+| 분류 | 기술 |
+|---|---|
+| 언어·빌드 | ![Java 21](https://img.shields.io/badge/Java_21-007396?style=for-the-badge&logo=openjdk&logoColor=white) ![Gradle](https://img.shields.io/badge/Gradle-02303A?style=for-the-badge&logo=gradle&logoColor=white) |
+| 프레임워크 | ![Spring Boot 4](https://img.shields.io/badge/Spring_Boot_4-6DB33F?style=for-the-badge&logo=springboot&logoColor=white) ![Spring Data JPA](https://img.shields.io/badge/Spring_Data_JPA-6DB33F?style=for-the-badge&logo=spring&logoColor=white) |
+| 인증 | ![Spring Security](https://img.shields.io/badge/Spring_Security-6DB33F?style=for-the-badge&logo=springsecurity&logoColor=white) ![Kakao OAuth2](https://img.shields.io/badge/Kakao_OAuth2-FFCD00?style=for-the-badge&logo=kakaotalk&logoColor=000000) ![JWT](https://img.shields.io/badge/JWT-000000?style=for-the-badge&logo=jsonwebtokens&logoColor=white) |
+| 데이터베이스 | ![MySQL 8](https://img.shields.io/badge/MySQL_8-4479A1?style=for-the-badge&logo=mysql&logoColor=white) ![Redis 7](https://img.shields.io/badge/Redis_7-FF4438?style=for-the-badge&logo=redis&logoColor=white) |
+| 문서·테스트 | ![Swagger](https://img.shields.io/badge/Swagger-85EA2D?style=for-the-badge&logo=swagger&logoColor=000000) ![JUnit 5](https://img.shields.io/badge/JUnit_5-25A162?style=for-the-badge&logo=junit5&logoColor=white) ![H2](https://img.shields.io/badge/H2-09476B?style=for-the-badge&logo=h2database&logoColor=white) |
+| 협업 | ![GitHub Actions](https://img.shields.io/badge/GitHub_Actions-2088FF?style=for-the-badge&logo=githubactions&logoColor=white) ![Docker](https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white) |
 
-## 팀원 및 역할
+## 역할 분담
+
+도메인 단위로 나눠 맡았습니다.
 
 | 도메인 | 범위 | 담당자 |
 |---|---|---|
