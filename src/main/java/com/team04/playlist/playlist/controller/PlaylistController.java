@@ -2,6 +2,8 @@ package com.team04.playlist.playlist.controller;
 
 import com.team04.playlist.global.exception.ErrorResponse;
 import com.team04.playlist.global.response.PageResponse;
+import com.team04.playlist.like.dto.RankingResponse;
+import com.team04.playlist.like.service.RankingService;
 import com.team04.playlist.playlist.dto.PlaylistCreateRequest;
 import com.team04.playlist.playlist.dto.PlaylistResponse;
 import com.team04.playlist.playlist.dto.PlaylistSort;
@@ -37,6 +39,8 @@ import org.springframework.web.bind.annotation.RestController;
 public class PlaylistController {
 
     private final PlaylistService playlistService;
+    //랭킹 계산·캐시는 like 도메인 (명세 7: 컨트롤러는 playlist, 계산은 like)
+    private final RankingService rankingService;
 
     @Operation(
             summary = "플레이리스트 생성",
