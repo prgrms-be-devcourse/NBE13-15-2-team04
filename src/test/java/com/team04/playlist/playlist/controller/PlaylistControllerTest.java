@@ -15,6 +15,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.team04.playlist.global.exception.BusinessException;
 import com.team04.playlist.global.exception.ErrorCode;
 import com.team04.playlist.global.response.PageResponse;
+import com.team04.playlist.like.dto.RankingPlaylistResponse;
+import com.team04.playlist.like.dto.RankingResponse;
+import com.team04.playlist.like.service.RankingService;
 import com.team04.playlist.playlist.dto.PlaylistCreateRequest;
 import com.team04.playlist.playlist.dto.PlaylistResponse;
 import com.team04.playlist.playlist.dto.PlaylistSort;
@@ -48,6 +51,9 @@ class PlaylistControllerTest {
 
     @MockitoBean
     private PlaylistService playlistService;
+
+    @MockitoBean
+    private RankingService rankingService;
 
     @AfterEach
     void logout() {
@@ -140,13 +146,14 @@ class PlaylistControllerTest {
     @DisplayName("공개 목록: 비로그인 200, 페이지 정보 포함")
     void getPublicPlaylists() throws Exception {
         PageResponse<PlaylistSummaryResponse> page = new PageResponse<>(
-                List.of(new PlaylistSummaryResponse(10L, 1L, "user1", "제목", 42, CREATED_AT)), 0, 20, 135, true);
+                List.of(new PlaylistSummaryResponse(10L, 1L, "user1", "제목", true, 42, CREATED_AT)), 0, 20, 135, true);
         given(playlistService.getPublicPlaylists(PlaylistSort.LIKES, 0, 20)).willReturn(page);
 
         mockMvc.perform(get("/api/v1/playlists").param("sort", "likes"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[0].title").value("제목"))
                 .andExpect(jsonPath("$.content[0].ownerNickname").value("user1"))
+                .andExpect(jsonPath("$.content[0].isPublic").value(true))
                 .andExpect(jsonPath("$.content[0].likeCount").value(42))
                 .andExpect(jsonPath("$.totalElements").value(135))
                 .andExpect(jsonPath("$.hasNext").value(true));
@@ -158,6 +165,21 @@ class PlaylistControllerTest {
         mockMvc.perform(get("/api/v1/playlists").param("sort", "abc"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+    }
+
+    @Test
+    @DisplayName("랭킹: 비로그인 200, items 순서대로 응답 (/{playlistId} 와 겹치지 않음)")
+    void getRanking() throws Exception {
+        given(rankingService.getTop100()).willReturn(RankingResponse.from(List.of(
+                RankingPlaylistResponse.of(10L, "1위", "user1"),
+                RankingPlaylistResponse.of(11L, "2위", "user2"))));
+
+        mockMvc.perform(get("/api/v1/playlists/ranking"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(2))
+                .andExpect(jsonPath("$.items[0].playlistId").value(10))
+                .andExpect(jsonPath("$.items[0].title").value("1위"))
+                .andExpect(jsonPath("$.items[1].ownerNickname").value("user2"));
     }
 
     // 필터를 끈 테스트라 JWT 필터 대신 사용자 id(문자열)를 로그인 정보로 직접 넣는다
