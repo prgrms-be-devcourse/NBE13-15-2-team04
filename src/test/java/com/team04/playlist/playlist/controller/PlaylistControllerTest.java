@@ -140,13 +140,14 @@ class PlaylistControllerTest {
     @DisplayName("공개 목록: 비로그인 200, 페이지 정보 포함")
     void getPublicPlaylists() throws Exception {
         PageResponse<PlaylistSummaryResponse> page = new PageResponse<>(
-                List.of(new PlaylistSummaryResponse(10L, 1L, "user1", "제목", 42, CREATED_AT)), 0, 20, 135, true);
+                List.of(new PlaylistSummaryResponse(10L, 1L, "user1", "제목", true, 42, CREATED_AT)), 0, 20, 135, true);
         given(playlistService.getPublicPlaylists(PlaylistSort.LIKES, 0, 20)).willReturn(page);
 
         mockMvc.perform(get("/api/v1/playlists").param("sort", "likes"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[0].title").value("제목"))
                 .andExpect(jsonPath("$.content[0].ownerNickname").value("user1"))
+                .andExpect(jsonPath("$.content[0].isPublic").value(true))
                 .andExpect(jsonPath("$.content[0].likeCount").value(42))
                 .andExpect(jsonPath("$.totalElements").value(135))
                 .andExpect(jsonPath("$.hasNext").value(true));

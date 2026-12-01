@@ -24,7 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
-@Transactional
+@Transactional(readOnly = true)
 public class PlaylistService {
 
     private static final int MAX_PAGE_SIZE = 50;
@@ -35,6 +35,7 @@ public class PlaylistService {
     private final EntityManager entityManager;
     private final CollaboratorReaderService collaboratorReaderService;
 
+    @Transactional
     public PlaylistResponse create(Long userId, PlaylistCreateRequest request) {
         // 로그인 확인, 아니면 -> 401
         if (userId == null) {
@@ -48,6 +49,7 @@ public class PlaylistService {
         return PlaylistResponse.from(playlistRepository.save(playlist));
     }
 
+    @Transactional
     public PlaylistResponse update(Long playlistId, Long userId, PlaylistUpdateRequest request) {
         // 권한 검사기, PlaylistAccessChecker
         Playlist playlist = accessChecker.getOwned(playlistId, userId);
@@ -58,13 +60,13 @@ public class PlaylistService {
         return PlaylistResponse.from(playlist);
     }
 
+    @Transactional
     public void delete(Long playlistId, Long userId) {
         Playlist playlist = accessChecker.getOwned(playlistId, userId);
         playlist.softDelete();
     }
 
     // 플리 목록
-    @Transactional(readOnly = true)
     public PageResponse<PlaylistSummaryResponse> getPublicPlaylists(PlaylistSort sort, int page, int size) {
         PageRequest pageRequest = PageRequest.of(Math.max(page, 0), Math.clamp(size, 1, MAX_PAGE_SIZE), sort.toSort());
         return PageResponse.from(playlistRepository.findByIsPublicTrueAndDeletedAtIsNull(pageRequest)
@@ -72,7 +74,6 @@ public class PlaylistService {
     }
 
     // 보관함용 목록, 받은 id 중 나에게 보이는 것(공개, 내가 작업권한을 가진 비공개)만 id 순으로
-    @Transactional(readOnly = true)
     public PageResponse<PlaylistSummaryResponse> getVisiblePlaylistsByIds(Long userId, List<Long> playlistIds, int page, int size) {
         PageRequest pageRequest = PageRequest.of(Math.max(page, 0), Math.clamp(size, 1, MAX_PAGE_SIZE), Sort.by(Sort.Direction.ASC, "id"));
         if (playlistIds == null || playlistIds.isEmpty()) {
