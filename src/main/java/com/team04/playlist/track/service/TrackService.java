@@ -5,7 +5,7 @@ import com.team04.playlist.global.exception.ErrorCode;
 import com.team04.playlist.playlist.service.PlaylistAccessChecker;
 import com.team04.playlist.track.client.ItunesClient;
 import com.team04.playlist.track.client.ItunesTrack;
-import com.team04.playlist.track.dto.TrackAddResponse;
+import com.team04.playlist.track.dto.PlaylistTrackResponse;
 import com.team04.playlist.track.dto.TrackSearchResponse;
 import com.team04.playlist.track.entity.PlaylistTrack;
 import com.team04.playlist.track.entity.Track;
@@ -14,9 +14,11 @@ import com.team04.playlist.track.repository.TrackRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.List;
+import java.util.stream.IntStream;
 
 @Service
 @RequiredArgsConstructor
@@ -41,7 +43,7 @@ public class TrackService {
 
     // 플레이리스트 맨 뒤에 곡 추가 (편집 권한: OWNER, COLLABORATOR)
     // iTunes 호출은 DB 트랜잭션 밖에서 하고, 저장만 짧은 트랜잭션으로 처리한다.
-    public TrackAddResponse addTrack(Long playlistId, Long userId, Long externalId) {
+    public PlaylistTrackResponse addTrack(Long playlistId, Long userId, Long externalId) {
         playlistAccessChecker.getEditable(playlistId, userId);
         Track track = findOrSaveTrack(externalId);
 
@@ -57,7 +59,7 @@ public class TrackService {
     }
 
     // 트랜잭션 안에서 실행: 중복 확인 → 마지막 순번 + 1로 저장
-    private TrackAddResponse appendTrack(Long playlistId, Track track, Long userId) {
+    private PlaylistTrackResponse appendTrack(Long playlistId, Track track, Long userId) {
         if (playlistTrackRepository.existsByPlaylistIdAndTrackId(playlistId, track.getId())) {
             throw new BusinessException(ErrorCode.TRACK_ALREADY_IN_PLAYLIST);
         }
@@ -65,7 +67,17 @@ public class TrackService {
         int position = playlistTrackRepository.findMaxPosition(playlistId) + 1;
         PlaylistTrack saved = playlistTrackRepository.saveAndFlush(
                 PlaylistTrack.create(playlistId, track, position, userId));
-        return TrackAddResponse.from(saved);
+        return PlaylistTrackResponse.from(saved);
+    }
+
+    // 플레이리스트의 곡 목록을 순서대로 조회 (플레이리스트 상세 조회에서 사용)
+    // 조회 권한 확인은 호출하는 쪽(플레이리스트 도메인)에서 한다
+    @Transactional(readOnly = true)
+    public List<PlaylistTrackResponse> getPlaylistTracks(Long playlistId) {
+        List<PlaylistTrack> tracks = playlistTrackRepository.findAllByPlaylistIdOrderByPositionAscIdAsc(playlistId);
+        return IntStream.range(0, tracks.size())
+                .mapToObj(i -> PlaylistTrackResponse.of(tracks.get(i), i + 1))
+                .toList();
     }
 
     // 이미 저장된 곡이면 재사용, 없으면 iTunes에서 조회해 저장
