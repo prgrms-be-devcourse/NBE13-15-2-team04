@@ -60,6 +60,11 @@ public class PlaylistAccessChecker {
         return playlist;
     }
 
+    // 권한 검사 없이 존재 유무만, 없을경우 -> 404
+    public Playlist getActive(Long playlistId) {
+        return findActive(playlistId);
+    }
+
     // return 권한
     public PlaylistRole resolveRole(Playlist playlist, Long userId) {
         if (userId == null) {

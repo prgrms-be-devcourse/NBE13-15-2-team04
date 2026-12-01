@@ -48,6 +48,6 @@ class RankingServiceTest {
     }
 
     private static PlaylistSummaryResponse summary(Long id, String title, String nickname) {
-        return new PlaylistSummaryResponse(id, 1L, nickname, title, 0, LocalDateTime.now());
+        return new PlaylistSummaryResponse(id, 1L, nickname, title, true, 0, LocalDateTime.now());
     }
 }
