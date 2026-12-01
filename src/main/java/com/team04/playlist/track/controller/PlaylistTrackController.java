@@ -1,7 +1,7 @@
 package com.team04.playlist.track.controller;
 
 import com.team04.playlist.track.dto.TrackAddRequest;
-import com.team04.playlist.track.dto.TrackAddResponse;
+import com.team04.playlist.track.dto.PlaylistTrackResponse;
 import com.team04.playlist.track.service.TrackService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -27,11 +27,11 @@ public class PlaylistTrackController {
 
     @Operation(summary = "곡 추가", description = "플레이리스트 맨 뒤에 곡을 추가합니다. 권한: OWNER, COLLABORATOR")
     @PostMapping
-    public ResponseEntity<TrackAddResponse> addTrack(
+    public ResponseEntity<PlaylistTrackResponse> addTrack(
             @PathVariable Long playlistId,
             @AuthenticationPrincipal String userId,
             @Valid @RequestBody TrackAddRequest request) {
-        TrackAddResponse response = trackService.addTrack(playlistId, toUserId(userId), request.externalId());
+        PlaylistTrackResponse response = trackService.addTrack(playlistId, toUserId(userId), request.externalId());
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 

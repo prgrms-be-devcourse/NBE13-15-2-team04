@@ -13,7 +13,7 @@ import com.team04.playlist.global.exception.ErrorCode;
 import com.team04.playlist.playlist.service.PlaylistAccessChecker;
 import com.team04.playlist.track.client.ItunesClient;
 import com.team04.playlist.track.client.ItunesTrack;
-import com.team04.playlist.track.dto.TrackAddResponse;
+import com.team04.playlist.track.dto.PlaylistTrackResponse;
 import com.team04.playlist.track.dto.TrackSearchResponse;
 import com.team04.playlist.track.entity.PlaylistTrack;
 import com.team04.playlist.track.entity.Track;
@@ -97,7 +97,7 @@ class TrackServiceTest {
         given(trackRepository.save(any(Track.class))).willAnswer(inv -> withId(inv.getArgument(0), 15L));
         givenPlaylistWithLastPosition(0);
 
-        TrackAddResponse response = trackService.addTrack(PLAYLIST_ID, USER_ID, EXTERNAL_ID);
+        PlaylistTrackResponse response = trackService.addTrack(PLAYLIST_ID, USER_ID, EXTERNAL_ID);
 
         assertThat(response.trackId()).isEqualTo(15L);
         assertThat(response.order()).isEqualTo(1);
@@ -124,7 +124,7 @@ class TrackServiceTest {
         givenSavedTrack();
         givenPlaylistWithLastPosition(5);
 
-        TrackAddResponse response = trackService.addTrack(PLAYLIST_ID, USER_ID, EXTERNAL_ID);
+        PlaylistTrackResponse response = trackService.addTrack(PLAYLIST_ID, USER_ID, EXTERNAL_ID);
 
         assertThat(savedPlaylistTrack().getPosition()).isEqualTo(6);
         assertThat(response.order()).isEqualTo(6);
@@ -182,9 +182,38 @@ class TrackServiceTest {
         given(trackRepository.save(any(Track.class))).willThrow(new DataIntegrityViolationException("duplicate external_id"));
         givenPlaylistWithLastPosition(0);
 
-        TrackAddResponse response = trackService.addTrack(PLAYLIST_ID, USER_ID, EXTERNAL_ID);
+        PlaylistTrackResponse response = trackService.addTrack(PLAYLIST_ID, USER_ID, EXTERNAL_ID);
 
         assertThat(response.trackId()).isEqualTo(15L);
+    }
+
+    // ===== 곡 목록 조회 =====
+
+    @Test
+    @DisplayName("목록: 정렬된 순서대로 1부터 순번을 매겨 돌려준다")
+    void getPlaylistTracks() {
+        Track first = withId(Track.create(1L, "곡1", "가수", null, null, null, null), 1L);
+        Track second = withId(Track.create(2L, "곡2", "가수", null, null, null, null), 2L);
+        Track third = withId(Track.create(3L, "곡3", "가수", null, null, null, null), 3L);
+        // 동시에 추가되어 순번이 겹친 경우(2, 2)도 화면에는 1, 2, 3으로 보여야 한다
+        given(playlistTrackRepository.findAllByPlaylistIdOrderByPositionAscIdAsc(PLAYLIST_ID)).willReturn(List.of(
+                PlaylistTrack.create(PLAYLIST_ID, first, 1, USER_ID),
+                PlaylistTrack.create(PLAYLIST_ID, second, 2, USER_ID),
+                PlaylistTrack.create(PLAYLIST_ID, third, 2, USER_ID)
+        ));
+
+        List<PlaylistTrackResponse> result = trackService.getPlaylistTracks(PLAYLIST_ID);
+
+        assertThat(result).extracting(PlaylistTrackResponse::title).containsExactly("곡1", "곡2", "곡3");
+        assertThat(result).extracting(PlaylistTrackResponse::order).containsExactly(1, 2, 3);
+    }
+
+    @Test
+    @DisplayName("목록: 곡이 없으면 빈 목록")
+    void getPlaylistTracksEmpty() {
+        given(playlistTrackRepository.findAllByPlaylistIdOrderByPositionAscIdAsc(PLAYLIST_ID)).willReturn(List.of());
+
+        assertThat(trackService.getPlaylistTracks(PLAYLIST_ID)).isEmpty();
     }
 
     // ===== 도우미 =====
