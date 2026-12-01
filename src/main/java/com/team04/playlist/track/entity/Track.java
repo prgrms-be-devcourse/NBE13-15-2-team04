@@ -15,6 +15,11 @@ import java.time.LocalDateTime;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Track {
 
+    // 곡 검색 조건 (명세: 검색어 1~50자, limit 기본 20·최대 50)
+    public static final int MAX_KEYWORD_LENGTH = 50;
+    public static final int DEFAULT_SEARCH_LIMIT = 20;
+    public static final int MAX_SEARCH_LIMIT = 50;
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
