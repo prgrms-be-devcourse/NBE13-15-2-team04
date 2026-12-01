@@ -13,12 +13,17 @@ import static org.mockito.Mockito.verify;
 import com.team04.playlist.collaboration.service.CollaboratorReaderService;
 import com.team04.playlist.global.exception.BusinessException;
 import com.team04.playlist.global.exception.ErrorCode;
+import com.team04.playlist.like.service.LikeService;
 import com.team04.playlist.playlist.dto.PlaylistCreateRequest;
+import com.team04.playlist.playlist.dto.PlaylistDetailResponse;
 import com.team04.playlist.playlist.dto.PlaylistResponse;
 import com.team04.playlist.playlist.dto.PlaylistSort;
 import com.team04.playlist.playlist.dto.PlaylistUpdateRequest;
 import com.team04.playlist.playlist.entity.Playlist;
+import com.team04.playlist.playlist.entity.PlaylistRole;
 import com.team04.playlist.playlist.repository.PlaylistRepository;
+import com.team04.playlist.track.dto.PlaylistTrackResponse;
+import com.team04.playlist.track.service.TrackService;
 import com.team04.playlist.user.UserService;
 import com.team04.playlist.user.entity.Provider;
 import com.team04.playlist.user.entity.User;
@@ -44,8 +49,11 @@ class PlaylistServiceTest {
     private final UserService userService = mock(UserService.class);
     private final EntityManager entityManager = mock(EntityManager.class);
     private final CollaboratorReaderService collaboratorReaderService = mock(CollaboratorReaderService.class);
+    private final LikeService likeService = mock(LikeService.class);
+    private final TrackService trackService = mock(TrackService.class);
     private final PlaylistService playlistService =
-            new PlaylistService(playlistRepository, accessChecker, userService, entityManager, collaboratorReaderService);
+            new PlaylistService(playlistRepository, accessChecker, userService, entityManager, collaboratorReaderService,
+                    likeService, trackService);
 
     private final User owner = newUser(OWNER_ID);
 
@@ -182,6 +190,60 @@ class PlaylistServiceTest {
 
         verify(collaboratorReaderService, never()).getCollaboratingPlaylistIds(any(), any());
         verify(playlistRepository).findVisibleByIds(eq(ids), isNull(), eq(List.of()), any());
+    }
+
+    @Test
+    @DisplayName("상세: 비로그인이면 VIEWER, 좋아요 false, 곡 목록 포함")
+    void getDetailWithoutLogin() {
+        Playlist playlist = newPlaylist(true);
+        given(accessChecker.getViewable(PLAYLIST_ID, null)).willReturn(playlist);
+        given(accessChecker.resolveRole(playlist, null)).willReturn(PlaylistRole.VIEWER);
+        given(trackService.getPlaylistTracks(PLAYLIST_ID)).willReturn(List.of(
+                new PlaylistTrackResponse(5L, 1, 990001L, "곡 제목", "가수", "앨범", null, null, 180000, 1L, null)));
+
+        PlaylistDetailResponse response = playlistService.getDetail(PLAYLIST_ID, null);
+
+        assertThat(response.playlistId()).isEqualTo(PLAYLIST_ID);
+        assertThat(response.ownerNickname()).isEqualTo("user1");
+        assertThat(response.myRole()).isEqualTo(PlaylistRole.VIEWER);
+        assertThat(response.liked()).isFalse();
+        assertThat(response.tracks()).extracting("trackId").containsExactly(5L);
+    }
+
+    @Test
+    @DisplayName("상세: Owner가 좋아요한 상태면 myRole OWNER, liked true")
+    void getDetailByOwner() {
+        Playlist playlist = newPlaylist(false);
+        given(accessChecker.getViewable(PLAYLIST_ID, OWNER_ID)).willReturn(playlist);
+        given(accessChecker.resolveRole(playlist, OWNER_ID)).willReturn(PlaylistRole.OWNER);
+        given(likeService.isLiked(OWNER_ID, PLAYLIST_ID)).willReturn(true);
+        given(trackService.getPlaylistTracks(PLAYLIST_ID)).willReturn(List.of());
+
+        PlaylistDetailResponse response = playlistService.getDetail(PLAYLIST_ID, OWNER_ID);
+
+        assertThat(response.myRole()).isEqualTo(PlaylistRole.OWNER);
+        assertThat(response.liked()).isTrue();
+        assertThat(response.isPublic()).isFalse();
+    }
+
+    @Test
+    @DisplayName("상세: 볼 수 없는 비공개 → 검사기 예외 그대로, 좋아요·곡 조회 안 함")
+    void getDetailOfPrivatePlaylist() {
+        given(accessChecker.getViewable(PLAYLIST_ID, 3L)).willThrow(new BusinessException(ErrorCode.PRIVATE_PLAYLIST));
+
+        assertThatThrownBy(() -> playlistService.getDetail(PLAYLIST_ID, 3L))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.PRIVATE_PLAYLIST);
+        verify(likeService, never()).isLiked(any(), any());
+        verify(trackService, never()).getPlaylistTracks(any());
+    }
+
+    // OWNER_ID가 만든 10번 플레이리스트 (검사기 설정 없이 객체만)
+    private Playlist newPlaylist(boolean isPublic) {
+        Playlist playlist = Playlist.create(owner, "제목", null, isPublic);
+        ReflectionTestUtils.setField(playlist, "id", PLAYLIST_ID);
+        return playlist;
     }
 
     // OWNER_ID가 만든 10번 플레이리스트를 검사기가 통과시켜 주도록 설정한다

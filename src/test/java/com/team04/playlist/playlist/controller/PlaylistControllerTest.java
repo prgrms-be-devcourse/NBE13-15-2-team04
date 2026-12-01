@@ -19,10 +19,13 @@ import com.team04.playlist.like.dto.RankingPlaylistResponse;
 import com.team04.playlist.like.dto.RankingResponse;
 import com.team04.playlist.like.service.RankingService;
 import com.team04.playlist.playlist.dto.PlaylistCreateRequest;
+import com.team04.playlist.playlist.dto.PlaylistDetailResponse;
 import com.team04.playlist.playlist.dto.PlaylistResponse;
 import com.team04.playlist.playlist.dto.PlaylistSort;
 import com.team04.playlist.playlist.dto.PlaylistSummaryResponse;
+import com.team04.playlist.playlist.entity.PlaylistRole;
 import com.team04.playlist.playlist.service.PlaylistService;
+import com.team04.playlist.track.dto.PlaylistTrackResponse;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
@@ -180,6 +183,44 @@ class PlaylistControllerTest {
                 .andExpect(jsonPath("$.items[0].playlistId").value(10))
                 .andExpect(jsonPath("$.items[0].title").value("1위"))
                 .andExpect(jsonPath("$.items[1].ownerNickname").value("user2"));
+    }
+
+    @Test
+    @DisplayName("상세: 비로그인 200, 내 역할·좋아요 여부·곡 목록")
+    void getDetailWithoutLogin() throws Exception {
+        given(playlistService.getDetail(10L, null)).willReturn(new PlaylistDetailResponse(
+                10L, 1L, "user1", "제목", null, true, 3, CREATED_AT, PlaylistRole.VIEWER, false,
+                List.of(new PlaylistTrackResponse(5L, 1, 990001L, "곡 제목", "가수", "앨범", null, null, 180000, 1L, CREATED_AT))));
+
+        mockMvc.perform(get("/api/v1/playlists/10"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.isPublic").value(true))
+                .andExpect(jsonPath("$.myRole").value("VIEWER"))
+                .andExpect(jsonPath("$.liked").value(false))
+                .andExpect(jsonPath("$.tracks[0].title").value("곡 제목"))
+                .andExpect(jsonPath("$.tracks[0].order").value(1));
+    }
+
+    @Test
+    @DisplayName("상세: 로그인하면 사용자 id를 넘김")
+    void getDetailWithLogin() throws Exception {
+        given(playlistService.getDetail(10L, 1L)).willReturn(new PlaylistDetailResponse(
+                10L, 1L, "user1", "제목", null, false, 0, CREATED_AT, PlaylistRole.OWNER, true, List.of()));
+
+        mockMvc.perform(get("/api/v1/playlists/10").with(loginUser(1L)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.myRole").value("OWNER"))
+                .andExpect(jsonPath("$.liked").value(true));
+    }
+
+    @Test
+    @DisplayName("상세: 비공개를 비로그인으로 → 401 UNAUTHORIZED")
+    void getDetailOfPrivateWithoutLogin() throws Exception {
+        given(playlistService.getDetail(10L, null)).willThrow(new BusinessException(ErrorCode.UNAUTHORIZED));
+
+        mockMvc.perform(get("/api/v1/playlists/10"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
     }
 
     // 필터를 끈 테스트라 JWT 필터 대신 사용자 id(문자열)를 로그인 정보로 직접 넣는다
