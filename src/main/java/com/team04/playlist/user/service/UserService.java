@@ -1,14 +1,17 @@
-package com.team04.playlist.user;
+package com.team04.playlist.user.service;
 
 import com.team04.playlist.global.exception.BusinessException;
 import com.team04.playlist.global.exception.ErrorCode;
+import com.team04.playlist.user.dto.UserResponse;
 import com.team04.playlist.user.dto.UserSummary;
 import com.team04.playlist.user.entity.Provider;
 import com.team04.playlist.user.entity.User;
+import com.team04.playlist.user.repository.UserRepository;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,15 +25,33 @@ public class UserService {
 
     private final UserRepository userRepository;
 
-    //TODO: 자기 자신 정보를 가져와 dto 로 가공해 반환
-    public void getMe(){
-
+    // 내 정보 조회
+    public UserResponse getMe(Long userId) {
+        return UserResponse.from(getUser(userId));
     }
 
-    //TODO: 유저 엔티티를 불러온 다음 닉네임을 변경후 저장
+    // 닉네임 변경. 앞뒤 공백을 제거한 뒤 길이와 중복을 확인한다.
+    // 지금 쓰고 있는 닉네임과 같으면 변경 없이 그대로 응답한다.
     @Transactional
-    public void updateNickname(){
+    public UserResponse updateNickname(Long userId, String nickname) {
+        User user = getUser(userId);
+        String newNickname = normalizeNickname(nickname);
+        if (newNickname.equals(user.getNickname())) {
+            return UserResponse.from(user);
+        }
+        if (userRepository.existsByNickname(newNickname)) {
+            throw new BusinessException(ErrorCode.DUPLICATE_NICKNAME);
+        }
 
+        user.updateNickname(newNickname);
+        try {
+            // 중복 확인과 저장 사이에 다른 사용자가 같은 닉네임을 먼저 저장한 경우
+            // 유니크 제약(uk_users_nickname) 위반을 여기서 바로 확인하도록 즉시 반영한다.
+            userRepository.flush();
+        } catch (DataIntegrityViolationException ex) {
+            throw new BusinessException(ErrorCode.DUPLICATE_NICKNAME);
+        }
+        return UserResponse.from(user);
     }
 
     //TODO: 유저 닉네임,아이디 가져옴
@@ -77,6 +98,16 @@ public class UserService {
         String random = UUID.randomUUID().toString().replace("-", "");
         int randomLength = Math.min(User.NICKNAME_MAX_LENGTH - User.DEFAULT_NICKNAME.length(), random.length());
         return User.DEFAULT_NICKNAME + random.substring(0, randomLength);
+    }
+
+    // 앞뒤 공백을 제거한 닉네임이 2~20자인지 확인한다. (요청 검증은 공백 포함 길이라 다시 확인)
+    private static String normalizeNickname(String nickname) {
+        String stripped = nickname == null ? "" : nickname.strip();
+        int length = stripped.codePointCount(0, stripped.length());
+        if (length < User.NICKNAME_MIN_LENGTH || length > User.NICKNAME_MAX_LENGTH) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT, "닉네임은 2~20자여야 합니다.");
+        }
+        return stripped;
     }
 
     // DB 컬럼(VARCHAR(20))은 글자 수 기준이라 코드 포인트 단위로 자른다. (이모지 등이 깨지지 않도록)

@@ -14,4 +14,7 @@ public interface CollaboratorRepository extends JpaRepository<Collaborator, Long
     @Query("select c.playlist.id from Collaborator c where c.user.id = :userId and c.playlist.id in :playlistIds")
     List<Long> findPlaylistIdsByUserIdAndPlaylistIdIn(@Param("userId") Long userId,
                                                       @Param("playlistIds") Collection<Long> playlistIds);
+
+    @Query("select c.playlist.id from Collaborator c where c.user.id = :userId")
+    List<Long> findPlaylistIdsByUserId(@Param("userId") Long userId);
 }

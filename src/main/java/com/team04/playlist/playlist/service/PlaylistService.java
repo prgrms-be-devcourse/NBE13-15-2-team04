@@ -11,7 +11,7 @@ import com.team04.playlist.playlist.dto.PlaylistSummaryResponse;
 import com.team04.playlist.playlist.dto.PlaylistUpdateRequest;
 import com.team04.playlist.playlist.entity.Playlist;
 import com.team04.playlist.playlist.repository.PlaylistRepository;
-import com.team04.playlist.user.UserService;
+import com.team04.playlist.user.service.UserService;
 import com.team04.playlist.user.entity.User;
 import jakarta.persistence.EntityManager;
 import java.util.List;
@@ -83,6 +83,15 @@ public class PlaylistService {
                 ? List.of()
                 : collaboratorReaderService.getCollaboratingPlaylistIds(userId, playlistIds);
         return PageResponse.from(playlistRepository.findVisibleByIds(playlistIds, userId, collaboratingIds, pageRequest)
+                .map(PlaylistSummaryResponse::from));
+    }
+
+    // 내가 만든 목록. 비공개 포함, 삭제된 것 제외, id 순
+    @Transactional(readOnly = true)
+    public PageResponse<PlaylistSummaryResponse> getOwnedPlaylists(Long ownerId, int page, int size) {
+        PageRequest pageRequest = PageRequest.of(Math.max(page, 0), Math.clamp(size, 1, MAX_PAGE_SIZE),
+                Sort.by(Sort.Direction.ASC, "id"));
+        return PageResponse.from(playlistRepository.findByOwnerIdAndDeletedAtIsNull(ownerId, pageRequest)
                 .map(PlaylistSummaryResponse::from));
     }
 
