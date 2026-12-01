@@ -4,13 +4,18 @@ import com.team04.playlist.collaboration.service.CollaboratorReaderService;
 import com.team04.playlist.global.exception.BusinessException;
 import com.team04.playlist.global.exception.ErrorCode;
 import com.team04.playlist.global.response.PageResponse;
+import com.team04.playlist.like.service.LikeService;
 import com.team04.playlist.playlist.dto.PlaylistCreateRequest;
+import com.team04.playlist.playlist.dto.PlaylistDetailResponse;
 import com.team04.playlist.playlist.dto.PlaylistResponse;
 import com.team04.playlist.playlist.dto.PlaylistSort;
 import com.team04.playlist.playlist.dto.PlaylistSummaryResponse;
 import com.team04.playlist.playlist.dto.PlaylistUpdateRequest;
 import com.team04.playlist.playlist.entity.Playlist;
+import com.team04.playlist.playlist.entity.PlaylistRole;
 import com.team04.playlist.playlist.repository.PlaylistRepository;
+import com.team04.playlist.track.dto.PlaylistTrackResponse;
+import com.team04.playlist.track.service.TrackService;
 import com.team04.playlist.user.UserService;
 import com.team04.playlist.user.entity.User;
 import jakarta.persistence.EntityManager;
@@ -34,6 +39,8 @@ public class PlaylistService {
     private final UserService userService;
     private final EntityManager entityManager;
     private final CollaboratorReaderService collaboratorReaderService;
+    private final LikeService likeService;
+    private final TrackService trackService;
 
     @Transactional
     public PlaylistResponse create(Long userId, PlaylistCreateRequest request) {
@@ -93,6 +100,15 @@ public class PlaylistService {
                 : collaboratorReaderService.getCollaboratingPlaylistIds(userId, playlistIds);
         return PageResponse.from(playlistRepository.findVisibleByIds(playlistIds, userId, collaboratingIds, pageRequest)
                 .map(PlaylistSummaryResponse::from));
+    }
+
+    // 상세 조회: 볼 수 있으면(공개는 누구나, 비공개는 Owner·Collaborator) 기본 정보 + 내 역할 + 좋아요 여부 + 곡 목록
+    public PlaylistDetailResponse getDetail(Long playlistId, Long userId) {
+        Playlist playlist = accessChecker.getViewable(playlistId, userId);
+        PlaylistRole myRole = accessChecker.resolveRole(playlist, userId);
+        boolean liked = likeService.isLiked(userId, playlistId);
+        List<PlaylistTrackResponse> tracks = trackService.getPlaylistTracks(playlistId);
+        return PlaylistDetailResponse.of(playlist, myRole, liked, tracks);
     }
 
     private static <T> T orElse(T value, T current) {
