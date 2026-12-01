@@ -32,7 +32,7 @@ public class PlaylistInviteController {
 
     @Operation(
             summary = "초대 링크 생성·재발급",
-            description = "OWNER만 가능. 플레이리스트당 링크는 1개이고, 다시 만들면 새 토큰으로 바뀌어 이전 링크는 쓸 수 없습니다. "
+            description = "Owner만 가능. 플레이리스트당 링크는 1개이고, 다시 만들면 새 토큰으로 바뀌어 이전 링크는 쓸 수 없습니다. "
                     + "링크는 만든 뒤 1일이 지나면 만료됩니다.")
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "생성(재발급) 완료",
@@ -77,8 +77,8 @@ public class PlaylistInviteController {
 
     @Operation(
             summary = "초대 수락",
-            description = "로그인 필요. 수락하면 이 플레이리스트의 공동작업자(COLLABORATOR)가 됩니다. "
-                    + "만료 전까지 여러 명이 수락할 수 있고, OWNER 본인이거나 이미 공동작업자면 409입니다.")
+            description = "로그인 필요. 수락하면 이 플레이리스트의 Collaborator가 됩니다. "
+                    + "만료 전까지 여러 명이 수락할 수 있고, Owner 본인이거나 이미 Collaborator면 409입니다.")
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "수락 완료",
                     content = @Content(schema = @Schema(implementation = InviteAcceptResponse.class))),

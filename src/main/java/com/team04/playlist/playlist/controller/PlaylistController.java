@@ -16,6 +16,7 @@ import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -82,8 +83,20 @@ public class PlaylistController {
     }
 
     @Operation(
+            summary = "좋아요 랭킹 Top 100",
+            description = "로그인 없이 조회 가능. 공개·삭제되지 않은 플레이리스트를 좋아요 많은 순(같으면 최신 순)으로 "
+                    + "최대 100개 응답합니다. items 의 0번이 1위입니다. 결과는 10분 동안 캐시됩니다.")
+    @SecurityRequirements
+    @ApiResponse(responseCode = "200", description = "조회 성공",
+            content = @Content(schema = @Schema(implementation = RankingResponse.class)))
+    @GetMapping("/ranking")
+    public ResponseEntity<RankingResponse> getRanking() {
+        return ResponseEntity.ok(rankingService.getTop100());
+    }
+
+    @Operation(
             summary = "플레이리스트 수정",
-            description = "OWNER만 가능. 보낸 값만 바꾸고, 보내지 않은 값은 그대로 둡니다.")
+            description = "Owner만 가능. 보낸 값만 바꾸고, 보내지 않은 값은 그대로 둡니다.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "수정 완료",
                     content = @Content(schema = @Schema(implementation = PlaylistResponse.class))),
@@ -107,7 +120,7 @@ public class PlaylistController {
 
     @Operation(
             summary = "플레이리스트 삭제",
-            description = "OWNER만 가능. 소프트 삭제라 데이터는 남지만, 이후 모든 조회에서 없는 것으로 취급합니다.")
+            description = "Owner만 가능. 소프트 삭제라 데이터는 남지만, 이후 모든 조회에서 없는 것으로 취급합니다.")
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "삭제 완료"),
             @ApiResponse(responseCode = "401", description = "UNAUTHORIZED, TOKEN_EXPIRED, INVALID_TOKEN",
