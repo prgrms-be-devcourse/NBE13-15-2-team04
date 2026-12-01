@@ -1,11 +1,20 @@
 package com.team04.playlist.track.service;
 
+import com.team04.playlist.global.exception.BusinessException;
+import com.team04.playlist.global.exception.ErrorCode;
+import com.team04.playlist.playlist.service.PlaylistAccessChecker;
 import com.team04.playlist.track.client.ItunesClient;
 import com.team04.playlist.track.client.ItunesTrack;
+import com.team04.playlist.track.dto.TrackAddResponse;
 import com.team04.playlist.track.dto.TrackSearchResponse;
+import com.team04.playlist.track.entity.PlaylistTrack;
 import com.team04.playlist.track.entity.Track;
+import com.team04.playlist.track.repository.PlaylistTrackRepository;
+import com.team04.playlist.track.repository.TrackRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.List;
 
@@ -13,7 +22,12 @@ import java.util.List;
 @RequiredArgsConstructor
 public class TrackService {
 
+
     private final ItunesClient itunesClient;
+    private final TrackRepository trackRepository;
+    private final PlaylistTrackRepository playlistTrackRepository;
+    private final PlaylistAccessChecker playlistAccessChecker;
+    private final TransactionTemplate transactionTemplate;
 
     // 검색어로 iTunes 곡 검색, 필수 정보가 없는 곡은 제외 (검색어·limit 검증은 컨트롤러에서)
     public List<TrackSearchResponse> search(String keyword, Integer limit) {
@@ -23,5 +37,60 @@ public class TrackService {
                 .filter(ItunesTrack::hasRequiredFields)
                 .map(TrackSearchResponse::from)
                 .toList();
+    }
+
+    // 플레이리스트 맨 뒤에 곡 추가 (편집 권한: OWNER, COLLABORATOR)
+    // iTunes 호출은 DB 트랜잭션 밖에서 하고, 저장만 짧은 트랜잭션으로 처리한다.
+    public TrackAddResponse addTrack(Long playlistId, Long userId, Long externalId) {
+        playlistAccessChecker.getEditable(playlistId, userId);
+        Track track = findOrSaveTrack(externalId);
+
+        try {
+            return transactionTemplate.execute(status -> appendTrack(playlistId, track, userId));
+        } catch (DataIntegrityViolationException e) {
+            // 확인과 저장 사이에 다른 사람이 같은 곡을 먼저 담으면 (playlist_id, track_id) 유니크 제약에 걸린다
+            if (playlistTrackRepository.existsByPlaylistIdAndTrackId(playlistId, track.getId())) {
+                throw new BusinessException(ErrorCode.TRACK_ALREADY_IN_PLAYLIST);
+            }
+            throw new BusinessException(ErrorCode.CONCURRENT_MODIFICATION);
+        }
+    }
+
+    // 트랜잭션 안에서 실행: 중복 확인 → 마지막 순번 + 1로 저장
+    private TrackAddResponse appendTrack(Long playlistId, Track track, Long userId) {
+        if (playlistTrackRepository.existsByPlaylistIdAndTrackId(playlistId, track.getId())) {
+            throw new BusinessException(ErrorCode.TRACK_ALREADY_IN_PLAYLIST);
+        }
+
+        int position = playlistTrackRepository.findMaxPosition(playlistId) + 1;
+        PlaylistTrack saved = playlistTrackRepository.saveAndFlush(
+                PlaylistTrack.create(playlistId, track, position, userId));
+        return TrackAddResponse.from(saved);
+    }
+
+    // 이미 저장된 곡이면 재사용, 없으면 iTunes에서 조회해 저장
+    private Track findOrSaveTrack(Long externalId) {
+        return trackRepository.findByExternalId(externalId)
+                .orElseGet(() -> saveNewTrack(externalId));
+    }
+
+    private Track saveNewTrack(Long externalId) {
+        ItunesTrack found = itunesClient.lookup(externalId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.TRACK_NOT_FOUND));
+        try {
+            return trackRepository.save(Track.create(
+                    found.trackId(),
+                    found.trackName(),
+                    found.artistName(),
+                    found.collectionName(),
+                    found.artworkUrl100(),
+                    found.previewUrl(),
+                    found.trackTimeMillis()
+            ));
+        } catch (DataIntegrityViolationException e) {
+            // 다른 사람이 같은 곡을 먼저 저장했으면 그 곡을 사용한다
+            return trackRepository.findByExternalId(externalId)
+                    .orElseThrow(() -> new BusinessException(ErrorCode.CONCURRENT_MODIFICATION));
+        }
     }
 }
