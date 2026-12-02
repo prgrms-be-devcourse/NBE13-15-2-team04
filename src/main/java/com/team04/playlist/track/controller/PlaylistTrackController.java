@@ -10,6 +10,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -33,6 +34,16 @@ public class PlaylistTrackController {
             @Valid @RequestBody TrackAddRequest request) {
         PlaylistTrackResponse response = trackService.addTrack(playlistId, toUserId(userId), request.externalId());
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
+
+    @Operation(summary = "곡 제거", description = "플레이리스트에서 곡을 빼고 뒤 곡들의 순번을 한 칸씩 당깁니다. 권한: OWNER, COLLABORATOR")
+    @DeleteMapping("/{trackId}")
+    public ResponseEntity<Void> removeTrack(
+            @PathVariable Long playlistId,
+            @PathVariable Long trackId,
+            @AuthenticationPrincipal String userId) {
+        trackService.removeTrack(playlistId, toUserId(userId), trackId);
+        return ResponseEntity.noContent().build();
     }
 
     // JWT 필터가 넣어 둔 사용자 id(문자열)를 Long으로. 인증 정보가 없으면 null (권한 검사기에서 401)

@@ -70,6 +70,20 @@ public class TrackService {
         return PlaylistTrackResponse.from(saved);
     }
 
+    // 플레이리스트에서 곡 제거 후 뒤 곡들의 순번을 한 칸씩 당김 (편집 권한: OWNER, COLLABORATOR)
+    @Transactional
+    public void removeTrack(Long playlistId, Long userId, Long trackId) {
+        playlistAccessChecker.getEditable(playlistId, userId);
+
+        PlaylistTrack playlistTrack = playlistTrackRepository.findByPlaylistIdAndTrackId(playlistId, trackId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.TRACK_NOT_IN_PLAYLIST));
+        int removedPosition = playlistTrack.getPosition();
+
+        playlistTrackRepository.delete(playlistTrack);
+        playlistTrackRepository.flush();
+        playlistTrackRepository.shiftPositionsAfter(playlistId, removedPosition);
+    }
+
     // 플레이리스트의 곡 목록을 순서대로 조회 (플레이리스트 상세 조회에서 사용)
     // 조회 권한 확인은 호출하는 쪽(플레이리스트 도메인)에서 한다
     @Transactional(readOnly = true)

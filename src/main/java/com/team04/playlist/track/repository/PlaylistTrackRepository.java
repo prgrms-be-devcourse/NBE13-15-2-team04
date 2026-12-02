@@ -3,6 +3,7 @@ package com.team04.playlist.track.repository;
 import com.team04.playlist.track.entity.PlaylistTrack;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -25,4 +26,10 @@ public interface PlaylistTrackRepository extends JpaRepository<PlaylistTrack, Lo
     // 플레이리스트의 마지막 순번 (곡이 없으면 0)
     @Query("select coalesce(max(pt.position), 0) from PlaylistTrack pt where pt.playlistId = :playlistId")
     int findMaxPosition(@Param("playlistId") Long playlistId);
+
+    // 지운 곡 뒤의 곡들을 한 칸씩 앞으로 당김
+    @Modifying(clearAutomatically = true)
+    @Query("update PlaylistTrack pt set pt.position = pt.position - 1 "
+            + "where pt.playlistId = :playlistId and pt.position > :position")
+    int shiftPositionsAfter(@Param("playlistId") Long playlistId, @Param("position") int position);
 }

@@ -3,7 +3,9 @@ package com.team04.playlist.track.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -25,6 +27,7 @@ import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -185,6 +188,42 @@ class TrackServiceTest {
         PlaylistTrackResponse response = trackService.addTrack(PLAYLIST_ID, USER_ID, EXTERNAL_ID);
 
         assertThat(response.trackId()).isEqualTo(15L);
+    }
+
+    // ===== 곡 제거 =====
+
+    @Test
+    @DisplayName("제거: 곡을 지우고 그 뒤 곡들의 순번을 한 칸씩 당긴다")
+    void removeTrack() {
+        Track track = withId(Track.create(EXTERNAL_ID, "밤편지", "아이유", "Palette", "img", "preview", 253000), 15L);
+        PlaylistTrack target = PlaylistTrack.create(PLAYLIST_ID, track, 3, USER_ID);
+        given(playlistTrackRepository.findByPlaylistIdAndTrackId(PLAYLIST_ID, 15L)).willReturn(Optional.of(target));
+
+        trackService.removeTrack(PLAYLIST_ID, USER_ID, 15L);
+
+        InOrder inOrder = inOrder(playlistTrackRepository);
+        inOrder.verify(playlistTrackRepository).delete(target);
+        inOrder.verify(playlistTrackRepository).flush();
+        inOrder.verify(playlistTrackRepository).shiftPositionsAfter(PLAYLIST_ID, 3);
+    }
+
+    @Test
+    @DisplayName("제거: 플레이리스트에 담기지 않은 곡 → 404 TRACK_NOT_IN_PLAYLIST")
+    void removeTrackNotInPlaylist() {
+        given(playlistTrackRepository.findByPlaylistIdAndTrackId(PLAYLIST_ID, 15L)).willReturn(Optional.empty());
+
+        assertError(() -> trackService.removeTrack(PLAYLIST_ID, USER_ID, 15L), ErrorCode.TRACK_NOT_IN_PLAYLIST);
+        verify(playlistTrackRepository, never()).shiftPositionsAfter(any(), anyInt());
+    }
+
+    @Test
+    @DisplayName("제거: 편집 권한이 없으면 권한 검사기의 에러를 그대로 전달하고 아무것도 지우지 않음")
+    void removeTrackWithoutPermission() {
+        given(playlistAccessChecker.getEditable(PLAYLIST_ID, USER_ID))
+                .willThrow(new BusinessException(ErrorCode.NOT_PLAYLIST_EDITOR));
+
+        assertError(() -> trackService.removeTrack(PLAYLIST_ID, USER_ID, 15L), ErrorCode.NOT_PLAYLIST_EDITOR);
+        verify(playlistTrackRepository, never()).delete(any());
     }
 
     // ===== 곡 목록 조회 =====
