@@ -16,7 +16,7 @@ import com.team04.playlist.playlist.entity.PlaylistRole;
 import com.team04.playlist.playlist.repository.PlaylistRepository;
 import com.team04.playlist.track.dto.PlaylistTrackResponse;
 import com.team04.playlist.track.service.TrackService;
-import com.team04.playlist.user.UserService;
+import com.team04.playlist.user.service.UserService;
 import com.team04.playlist.user.entity.User;
 import jakarta.persistence.EntityManager;
 import java.util.List;
@@ -109,6 +109,14 @@ public class PlaylistService {
         boolean liked = likeService.isLiked(userId, playlistId);
         List<PlaylistTrackResponse> tracks = trackService.getPlaylistTracks(playlistId);
         return PlaylistDetailResponse.of(playlist, myRole, liked, tracks);
+    }
+
+    // 내가 만든 목록. 비공개 포함, 삭제된 것 제외, id 순
+    public PageResponse<PlaylistSummaryResponse> getOwnedPlaylists(Long ownerId, int page, int size) {
+        PageRequest pageRequest = PageRequest.of(Math.max(page, 0), Math.clamp(size, 1, MAX_PAGE_SIZE),
+                Sort.by(Sort.Direction.ASC, "id"));
+        return PageResponse.from(playlistRepository.findByOwnerIdAndDeletedAtIsNull(ownerId, pageRequest)
+                .map(PlaylistSummaryResponse::from));
     }
 
     private static <T> T orElse(T value, T current) {

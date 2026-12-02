@@ -20,7 +20,7 @@ import com.team04.playlist.global.exception.ErrorCode;
 import com.team04.playlist.playlist.entity.Playlist;
 import com.team04.playlist.playlist.entity.PlaylistRole;
 import com.team04.playlist.playlist.service.PlaylistAccessChecker;
-import com.team04.playlist.user.UserService;
+import com.team04.playlist.user.service.UserService;
 import com.team04.playlist.user.entity.Provider;
 import com.team04.playlist.user.entity.User;
 import jakarta.persistence.EntityManager;

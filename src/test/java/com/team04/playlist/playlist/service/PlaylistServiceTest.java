@@ -24,7 +24,7 @@ import com.team04.playlist.playlist.entity.PlaylistRole;
 import com.team04.playlist.playlist.repository.PlaylistRepository;
 import com.team04.playlist.track.dto.PlaylistTrackResponse;
 import com.team04.playlist.track.service.TrackService;
-import com.team04.playlist.user.UserService;
+import com.team04.playlist.user.service.UserService;
 import com.team04.playlist.user.entity.Provider;
 import com.team04.playlist.user.entity.User;
 import jakarta.persistence.EntityManager;
