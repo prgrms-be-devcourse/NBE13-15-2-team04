@@ -63,6 +63,10 @@ playlist:
     secret: ${JWT_SECRET:local-dev-only-jwt-secret-change-me-in-production}
     access-seconds: 1800
     refresh-seconds: 1209600 # 14일
+  # 소셜 로그인 후 브라우저를 돌려보낼 프론트 주소 (성공: /login/success, 실패: /login/fail?code=)
+  # 프론트를 스프링이 함께 서빙하는 배포 환경에서는 빈 값으로 두면 같은 출처의 상대 경로로 이동한다.
+  frontend:
+    url: ${FRONTEND_URL:http://localhost:5173}
   cors:
     origin: ${CORS_ORIGIN:http://127.0.0.1:5173}
   cookie:
