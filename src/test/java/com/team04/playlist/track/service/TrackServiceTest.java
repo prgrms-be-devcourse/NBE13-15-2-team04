@@ -21,6 +21,7 @@ import com.team04.playlist.track.entity.PlaylistTrack;
 import com.team04.playlist.track.entity.Track;
 import com.team04.playlist.track.repository.PlaylistTrackRepository;
 import com.team04.playlist.track.repository.TrackRepository;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
@@ -226,6 +227,68 @@ class TrackServiceTest {
         verify(playlistTrackRepository, never()).delete(any());
     }
 
+    // ===== 곡 순서 변경 =====
+
+    @Test
+    @DisplayName("순서 변경: 뒤로 이동 (1번 → 3번) 하면 사이 곡들이 한 칸씩 앞으로 당겨진다")
+    void moveTrackBackward() {
+        List<PlaylistTrack> tracks = givenPlaylistTracks(1, 2, 3, 4);
+
+        List<PlaylistTrackResponse> result = trackService.moveTrack(PLAYLIST_ID, USER_ID, 1L, 3);
+
+        assertThat(result).extracting(PlaylistTrackResponse::trackId).containsExactly(2L, 3L, 1L, 4L);
+        assertThat(result).extracting(PlaylistTrackResponse::order).containsExactly(1, 2, 3, 4);
+        assertThat(tracks).extracting(PlaylistTrack::getPosition).containsExactly(3, 1, 2, 4);
+    }
+
+    @Test
+    @DisplayName("순서 변경: 앞으로 이동 (4번 → 1번) 하면 사이 곡들이 한 칸씩 뒤로 밀린다")
+    void moveTrackForward() {
+        List<PlaylistTrack> tracks = givenPlaylistTracks(1, 2, 3, 4);
+
+        List<PlaylistTrackResponse> result = trackService.moveTrack(PLAYLIST_ID, USER_ID, 4L, 1);
+
+        assertThat(result).extracting(PlaylistTrackResponse::trackId).containsExactly(4L, 1L, 2L, 3L);
+        assertThat(tracks).extracting(PlaylistTrack::getPosition).containsExactly(2, 3, 4, 1);
+    }
+
+    @Test
+    @DisplayName("순서 변경: 동시 추가로 겹친 순번(1, 2, 2)도 1, 2, 3으로 다시 매겨진다")
+    void moveTrackNormalizesDuplicatedPositions() {
+        List<PlaylistTrack> tracks = givenPlaylistTracks(1, 2, 2);
+
+        trackService.moveTrack(PLAYLIST_ID, USER_ID, 3L, 3);
+
+        assertThat(tracks).extracting(PlaylistTrack::getPosition).containsExactly(1, 2, 3);
+    }
+
+    @Test
+    @DisplayName("순서 변경: 목표 순번이 0이거나 곡 수보다 크면 400 INVALID_POSITION")
+    void moveTrackOutOfRange() {
+        givenPlaylistTracks(1, 2, 3);
+
+        assertError(() -> trackService.moveTrack(PLAYLIST_ID, USER_ID, 1L, 0), ErrorCode.INVALID_POSITION);
+        assertError(() -> trackService.moveTrack(PLAYLIST_ID, USER_ID, 1L, 4), ErrorCode.INVALID_POSITION);
+    }
+
+    @Test
+    @DisplayName("순서 변경: 플레이리스트에 담기지 않은 곡 → 404 TRACK_NOT_IN_PLAYLIST")
+    void moveTrackNotInPlaylist() {
+        givenPlaylistTracks(1, 2, 3);
+
+        assertError(() -> trackService.moveTrack(PLAYLIST_ID, USER_ID, 99L, 1), ErrorCode.TRACK_NOT_IN_PLAYLIST);
+    }
+
+    @Test
+    @DisplayName("순서 변경: 편집 권한이 없으면 권한 검사기의 에러를 그대로 전달하고 목록을 조회하지 않음")
+    void moveTrackWithoutPermission() {
+        given(playlistAccessChecker.getEditable(PLAYLIST_ID, USER_ID))
+                .willThrow(new BusinessException(ErrorCode.NOT_PLAYLIST_EDITOR));
+
+        assertError(() -> trackService.moveTrack(PLAYLIST_ID, USER_ID, 1L, 2), ErrorCode.NOT_PLAYLIST_EDITOR);
+        verify(playlistTrackRepository, never()).findAllByPlaylistIdOrderByPositionAscIdAsc(any());
+    }
+
     // ===== 곡 목록 조회 =====
 
     @Test
@@ -256,6 +319,18 @@ class TrackServiceTest {
     }
 
     // ===== 도우미 =====
+
+    // 곡 id가 1, 2, 3 ... 이고 순번이 주어진 값인 곡 목록을 저장소가 돌려주도록 설정
+    private List<PlaylistTrack> givenPlaylistTracks(int... positions) {
+        List<PlaylistTrack> tracks = new ArrayList<>();
+        for (int i = 0; i < positions.length; i++) {
+            long id = i + 1;
+            Track track = withId(Track.create(id, "곡" + id, "가수", null, null, null, null), id);
+            tracks.add(PlaylistTrack.create(PLAYLIST_ID, track, positions[i], USER_ID));
+        }
+        given(playlistTrackRepository.findAllByPlaylistIdOrderByPositionAscIdAsc(PLAYLIST_ID)).willReturn(tracks);
+        return tracks;
+    }
 
     private Track givenSavedTrack() {
         Track track = withId(Track.create(EXTERNAL_ID, "밤편지", "아이유", "Palette", "img", "preview", 253000), 15L);

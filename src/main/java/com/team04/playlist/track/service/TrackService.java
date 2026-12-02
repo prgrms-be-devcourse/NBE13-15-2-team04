@@ -17,6 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.IntStream;
 
@@ -82,6 +83,30 @@ public class TrackService {
         playlistTrackRepository.delete(playlistTrack);
         playlistTrackRepository.flush();
         playlistTrackRepository.shiftPositionsAfter(playlistId, removedPosition);
+    }
+
+    // 곡을 목표 순번으로 옮기고, 전체 순번을 1부터 다시 매긴다 (편집 권한: OWNER, COLLABORATOR)
+    // 동시 추가로 같은 순번이 겹쳐 있었다면 여기서 함께 정리된다. 바뀐 곡만 변경 감지로 update된다.
+    @Transactional
+    public List<PlaylistTrackResponse> moveTrack(Long playlistId, Long userId, Long trackId, int newPosition) {
+        playlistAccessChecker.getEditable(playlistId, userId);
+
+        List<PlaylistTrack> tracks = new ArrayList<>(
+                playlistTrackRepository.findAllByPlaylistIdOrderByPositionAscIdAsc(playlistId));
+        PlaylistTrack target = tracks.stream()
+                .filter(pt -> pt.getTrack().getId().equals(trackId))
+                .findFirst()
+                .orElseThrow(() -> new BusinessException(ErrorCode.TRACK_NOT_IN_PLAYLIST));
+        if (newPosition < PlaylistTrack.FIRST_POSITION || newPosition > tracks.size()) {
+            throw new BusinessException(ErrorCode.INVALID_POSITION);
+        }
+
+        tracks.remove(target);
+        tracks.add(newPosition - 1, target);
+        for (int i = 0; i < tracks.size(); i++) {
+            tracks.get(i).moveTo(i + 1);
+        }
+        return tracks.stream().map(PlaylistTrackResponse::from).toList();
     }
 
     // 플레이리스트의 곡 목록을 순서대로 조회 (플레이리스트 상세 조회에서 사용)
