@@ -135,6 +135,20 @@ class TrackServiceTest {
     }
 
     @Test
+    @DisplayName("추가: 마지막 순번을 읽기 전에 플레이리스트를 잠근다 (동시 추가 순번 겹침 방지)")
+    void addLocksPlaylistBeforeReadingLastPosition() {
+        givenSavedTrack();
+        givenPlaylistWithLastPosition(5);
+
+        trackService.addTrack(PLAYLIST_ID, USER_ID, EXTERNAL_ID);
+
+        InOrder inOrder = inOrder(playlistAccessChecker, playlistTrackRepository);
+        inOrder.verify(playlistAccessChecker).getEditableWithLock(PLAYLIST_ID, USER_ID);
+        inOrder.verify(playlistTrackRepository).findMaxPosition(PLAYLIST_ID);
+        inOrder.verify(playlistTrackRepository).saveAndFlush(any(PlaylistTrack.class));
+    }
+
+    @Test
     @DisplayName("추가: 이미 담긴 곡 → 409 TRACK_ALREADY_IN_PLAYLIST")
     void addDuplicateTrack() {
         givenSavedTrack();
@@ -202,7 +216,8 @@ class TrackServiceTest {
 
         trackService.removeTrack(PLAYLIST_ID, USER_ID, 15L);
 
-        InOrder inOrder = inOrder(playlistTrackRepository);
+        InOrder inOrder = inOrder(playlistAccessChecker, playlistTrackRepository);
+        inOrder.verify(playlistAccessChecker).getEditableWithLock(PLAYLIST_ID, USER_ID);
         inOrder.verify(playlistTrackRepository).delete(target);
         inOrder.verify(playlistTrackRepository).flush();
         inOrder.verify(playlistTrackRepository).shiftPositionsAfter(PLAYLIST_ID, 3);
@@ -220,7 +235,7 @@ class TrackServiceTest {
     @Test
     @DisplayName("제거: 편집 권한이 없으면 권한 검사기의 에러를 그대로 전달하고 아무것도 지우지 않음")
     void removeTrackWithoutPermission() {
-        given(playlistAccessChecker.getEditable(PLAYLIST_ID, USER_ID))
+        given(playlistAccessChecker.getEditableWithLock(PLAYLIST_ID, USER_ID))
                 .willThrow(new BusinessException(ErrorCode.NOT_PLAYLIST_EDITOR));
 
         assertError(() -> trackService.removeTrack(PLAYLIST_ID, USER_ID, 15L), ErrorCode.NOT_PLAYLIST_EDITOR);
@@ -239,6 +254,7 @@ class TrackServiceTest {
         assertThat(result).extracting(PlaylistTrackResponse::trackId).containsExactly(2L, 3L, 1L, 4L);
         assertThat(result).extracting(PlaylistTrackResponse::order).containsExactly(1, 2, 3, 4);
         assertThat(tracks).extracting(PlaylistTrack::getPosition).containsExactly(3, 1, 2, 4);
+        verify(playlistAccessChecker).getEditableWithLock(PLAYLIST_ID, USER_ID);
     }
 
     @Test
@@ -282,7 +298,7 @@ class TrackServiceTest {
     @Test
     @DisplayName("순서 변경: 편집 권한이 없으면 권한 검사기의 에러를 그대로 전달하고 목록을 조회하지 않음")
     void moveTrackWithoutPermission() {
-        given(playlistAccessChecker.getEditable(PLAYLIST_ID, USER_ID))
+        given(playlistAccessChecker.getEditableWithLock(PLAYLIST_ID, USER_ID))
                 .willThrow(new BusinessException(ErrorCode.NOT_PLAYLIST_EDITOR));
 
         assertError(() -> trackService.moveTrack(PLAYLIST_ID, USER_ID, 1L, 2), ErrorCode.NOT_PLAYLIST_EDITOR);
