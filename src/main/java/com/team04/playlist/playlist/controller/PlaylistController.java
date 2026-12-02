@@ -5,6 +5,7 @@ import com.team04.playlist.global.response.PageResponse;
 import com.team04.playlist.like.dto.RankingResponse;
 import com.team04.playlist.like.service.RankingService;
 import com.team04.playlist.playlist.dto.PlaylistCreateRequest;
+import com.team04.playlist.playlist.dto.PlaylistDetailResponse;
 import com.team04.playlist.playlist.dto.PlaylistResponse;
 import com.team04.playlist.playlist.dto.PlaylistSort;
 import com.team04.playlist.playlist.dto.PlaylistSummaryResponse;
@@ -95,6 +96,27 @@ public class PlaylistController {
     }
 
     @Operation(
+            summary = "플레이리스트 상세",
+            description = "로그인 없이 조회할 수 있습니다(비공개면 Owner·Collaborator만). "
+                    + "기본 정보와 내 역할(myRole), 좋아요 여부(liked), 곡 목록(tracks)을 함께 응답합니다.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "조회 성공",
+                    content = @Content(schema = @Schema(implementation = PlaylistDetailResponse.class))),
+            @ApiResponse(responseCode = "401", description = "UNAUTHORIZED (비공개 플레이리스트를 로그인 없이 조회)",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "403", description = "PRIVATE_PLAYLIST",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "404", description = "PLAYLIST_NOT_FOUND",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    @GetMapping("/{playlistId}")
+    public ResponseEntity<PlaylistDetailResponse> getDetail(
+            @Parameter(description = "조회할 플레이리스트 ID", example = "1") @PathVariable Long playlistId,
+            @AuthenticationPrincipal String userId) {
+        return ResponseEntity.ok(playlistService.getDetail(playlistId, toUserId(userId)));
+    }
+
+    @Operation(
             summary = "플레이리스트 수정",
             description = "Owner만 가능. 보낸 값만 바꾸고, 보내지 않은 값은 그대로 둡니다.")
     @ApiResponses({
@@ -138,8 +160,8 @@ public class PlaylistController {
         return ResponseEntity.noContent().build();
     }
 
-    // JWT 필터가 넣어 둔 사용자 id(문자열)를 Long으로. 인증 정보가 없으면 null (서비스에서 401)
+    // JWT 필터가 넣어 둔 사용자 id(문자열)를 Long으로. 비로그인이면 null ("anonymousUser"도 비로그인)
     private static Long toUserId(String userId) {
-        return userId == null ? null : Long.valueOf(userId);
+        return userId == null || "anonymousUser".equals(userId) ? null : Long.valueOf(userId);
     }
 }

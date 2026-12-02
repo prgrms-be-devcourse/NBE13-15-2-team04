@@ -24,38 +24,36 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
 import org.springframework.security.oauth2.core.user.DefaultOAuth2User;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.json.JsonMapper;
 
 class KakaoOAuthSuccessHandlerTest {
 
     private static final String KAKAO_ID = "12345";
     private static final String SECRET = "test-only-jwt-secret-key-for-unit-and-integration-tests";
+    private static final String FRONT = "http://localhost:5173";
 
     private final OAuthLoginService oAuthLoginService = mock(OAuthLoginService.class);
     private final JwtProvider jwtProvider = new JwtProvider(SECRET, 1800, 604800);
-    private final JsonMapper jsonMapper = JsonMapper.builder().build();
     private final KakaoOAuthSuccessHandler handler =
-            new KakaoOAuthSuccessHandler(oAuthLoginService, jsonMapper, new CookieAuthWriter(false, 604800));
+            new KakaoOAuthSuccessHandler(oAuthLoginService, new CookieAuthWriter(false, 604800), new LoginRedirectUrls(FRONT));
 
     private final MockHttpServletRequest request = new MockHttpServletRequest();
     private final MockHttpServletResponse response = new MockHttpServletResponse();
 
     @Test
-    @DisplayName("로그인에 성공하면 access 토큰은 바디로, refresh 토큰은 httpOnly 쿠키로 응답하고 임시 세션을 정리한다")
+    @DisplayName("로그인에 성공하면 refresh 토큰을 httpOnly 쿠키로 내려주고 프론트 성공 페이지로 리다이렉트하며 임시 세션을 정리한다")
     void success() throws Exception {
         given(oAuthLoginService.login(Provider.KAKAO, KAKAO_ID, "홍길동")).willReturn(tokensFor(7L));
         MockHttpSession session = (MockHttpSession) request.getSession(true);
 
         handler.onAuthenticationSuccess(request, response, kakaoAuthentication("홍길동"));
 
-        assertThat(response.getStatus()).isEqualTo(200);
+        assertThat(response.getStatus()).isEqualTo(302);
+        assertThat(response.getRedirectedUrl()).isEqualTo(FRONT + "/login/success");
         assertThat(response.getHeader("Cache-Control")).isEqualTo("no-store");
         assertThat(session.isInvalid()).isTrue();
-
-        JsonNode body = body();
-        assertThat(jwtProvider.parseAccess(body.get("accessToken").asString()).getSubject()).isEqualTo("7");
-        assertThat(body.has("refreshToken")).isFalse();
+        // 액세스 토큰은 URL·바디로 내보내지 않는다. 프론트가 reissue 로 받는다.
+        assertThat(response.getRedirectedUrl()).doesNotContain("token");
+        assertThat(response.getContentAsString()).isEmpty();
 
         Cookie refresh = response.getCookie("refreshToken");
         assertThat(refresh).isNotNull();
@@ -72,43 +70,37 @@ class KakaoOAuthSuccessHandlerTest {
 
         handler.onAuthenticationSuccess(request, response, kakaoAuthentication(null));
 
-        assertThat(response.getStatus()).isEqualTo(200);
+        assertThat(response.getRedirectedUrl()).isEqualTo(FRONT + "/login/success");
     }
 
     @Test
-    @DisplayName("로그인 처리 중 BusinessException이 나면 해당 에러 코드로 응답한다")
+    @DisplayName("로그인 처리 중 BusinessException이 나면 해당 에러 코드와 함께 프론트 실패 페이지로 리다이렉트한다")
     void businessException() throws Exception {
         given(oAuthLoginService.login(any(), any(), any()))
                 .willThrow(new BusinessException(ErrorCode.DUPLICATE_NICKNAME));
 
         handler.onAuthenticationSuccess(request, response, kakaoAuthentication("홍길동"));
 
-        assertErrorResponse(ErrorCode.DUPLICATE_NICKNAME);
+        assertFailureRedirect(ErrorCode.DUPLICATE_NICKNAME);
     }
 
     @Test
-    @DisplayName("예상하지 못한 예외는 내부 메시지를 숨기고 500으로 응답한다")
+    @DisplayName("예상하지 못한 예외는 내부 메시지를 숨기고 INTERNAL_SERVER_ERROR 코드로 실패 페이지에 리다이렉트한다")
     void unexpectedException() throws Exception {
         given(oAuthLoginService.login(any(), any(), any()))
                 .willThrow(new IllegalStateException("db connection lost"));
 
         handler.onAuthenticationSuccess(request, response, kakaoAuthentication("홍길동"));
 
-        assertErrorResponse(ErrorCode.INTERNAL_SERVER_ERROR);
-        assertThat(response.getContentAsString()).doesNotContain("db connection lost");
+        assertFailureRedirect(ErrorCode.INTERNAL_SERVER_ERROR);
+        assertThat(response.getRedirectedUrl()).doesNotContain("db");
     }
 
-    private void assertErrorResponse(ErrorCode errorCode) throws Exception {
-        assertThat(response.getStatus()).isEqualTo(errorCode.getStatus().value());
-        JsonNode body = body();
-        assertThat(body.get("status").asInt()).isEqualTo(errorCode.getStatus().value());
-        assertThat(body.get("code").asString()).isEqualTo(errorCode.name());
-        assertThat(body.get("message").asString()).isEqualTo(errorCode.getMessage());
-        assertThat(body.has("timestamp")).isTrue();
-    }
-
-    private JsonNode body() throws Exception {
-        return jsonMapper.readTree(response.getContentAsString());
+    // 실패하면 토큰 쿠키 없이 에러 코드만 쿼리로 담아 프론트 실패 페이지로 보낸다.
+    private void assertFailureRedirect(ErrorCode errorCode) {
+        assertThat(response.getStatus()).isEqualTo(302);
+        assertThat(response.getRedirectedUrl()).isEqualTo(FRONT + "/login/fail?code=" + errorCode.name());
+        assertThat(response.getCookie("refreshToken")).isNull();
     }
 
     private static OAuth2AuthenticationToken kakaoAuthentication(String nickname) {

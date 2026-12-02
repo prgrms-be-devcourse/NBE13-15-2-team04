@@ -1,15 +1,9 @@
 package com.team04.playlist.global.config;
 
-import com.team04.playlist.auth.dto.TokenResponse;
-import com.team04.playlist.global.exception.ErrorResponse;
-import io.swagger.v3.core.converter.ModelConverters;
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.Operation;
 import io.swagger.v3.oas.models.PathItem;
-import io.swagger.v3.oas.models.media.Content;
-import io.swagger.v3.oas.models.media.MediaType;
-import io.swagger.v3.oas.models.media.Schema;
 import io.swagger.v3.oas.models.media.StringSchema;
 import io.swagger.v3.oas.models.parameters.Parameter;
 import io.swagger.v3.oas.models.responses.ApiResponse;
@@ -53,16 +47,13 @@ public class OpenApiConfig {
     // springdoc이 자동으로 찾지 못한다. 문서에 직접 추가한다.
     private OpenApiCustomizer oauth2LoginPaths() {
         return openApi -> {
-            registerSchema(openApi, TokenResponse.class);
-            registerSchema(openApi, ErrorResponse.class);
-
             Operation start = new Operation()
                     .addTagsItem(AUTH_TAG)
                     .summary("소셜 로그인 시작")
                     .description("""
                             카카오 로그인 페이지로 이동(302)합니다.
                             Swagger의 Try it out으로는 동작하지 않으니 브라우저 주소창에서 직접 열어 주세요.
-                            로그인이 끝나면 콜백(/login/oauth2/code/{provider})에서 토큰이 응답됩니다.""")
+                            로그인이 끝나면 콜백(/login/oauth2/code/{provider})을 거쳐 프론트 페이지로 이동합니다.""")
                     .security(List.of())
                     .addParametersItem(providerParameter())
                     .responses(new ApiResponses()
@@ -71,14 +62,19 @@ public class OpenApiConfig {
             Operation callback = new Operation()
                     .addTagsItem(AUTH_TAG)
                     .summary("소셜 로그인 콜백")
-                    .description("카카오가 로그인 완료 후 호출합니다. 클라이언트가 직접 호출하지 않습니다.")
+                    .description("""
+                            카카오가 로그인 완료 후 브라우저를 이 주소로 보냅니다. 클라이언트가 직접 호출하지 않습니다.
+                            성공하면 리프레시 토큰을 httpOnly 쿠키(refreshToken)로 내려주고 프론트 /login/success 로 이동합니다.
+                            액세스 토큰은 응답에 담지 않으며, 프론트가 POST /api/v1/auth/reissue 로 받습니다.
+                            실패하면 프론트 /login/fail?code={에러 코드} 로 이동합니다.""")
                     .security(List.of())
                     .addParametersItem(providerParameter())
                     .addParametersItem(queryParameter("code", "카카오가 발급한 인가 코드"))
                     .addParametersItem(queryParameter("state", "위조 방지용 state 값"))
                     .responses(new ApiResponses()
-                            .addApiResponse("200", jsonResponse("로그인 성공, 액세스 토큰은 바디로, 리프레시 토큰은 httpOnly 쿠키(refreshToken)로 발급", TokenResponse.class))
-                            .addApiResponse("401", jsonResponse("소셜 로그인 실패 (OAUTH_LOGIN_FAILED)", ErrorResponse.class)));
+                            .addApiResponse("302", new ApiResponse().description(
+                                    "성공: 프론트 /login/success (리프레시 토큰 쿠키 발급) / "
+                                            + "실패: 프론트 /login/fail?code=OAUTH_LOGIN_FAILED 등")));
 
             openApi.path("/oauth2/authorization/{provider}", new PathItem().get(start));
             openApi.path("/login/oauth2/code/{provider}", new PathItem().get(callback));
@@ -101,18 +97,6 @@ public class OpenApiConfig {
                 .required(true)
                 .description(description)
                 .schema(new StringSchema());
-    }
-
-    private static ApiResponse jsonResponse(String description, Class<?> type) {
-        return new ApiResponse()
-                .description(description)
-                .content(new Content().addMediaType(
-                        org.springframework.http.MediaType.APPLICATION_JSON_VALUE,
-                        new MediaType().schema(new Schema<>().$ref("#/components/schemas/" + type.getSimpleName()))));
-    }
-
-    private static void registerSchema(OpenAPI openApi, Class<?> type) {
-        ModelConverters.getInstance().read(type).forEach(components(openApi)::addSchemas);
     }
 
     private static Components components(OpenAPI openApi) {

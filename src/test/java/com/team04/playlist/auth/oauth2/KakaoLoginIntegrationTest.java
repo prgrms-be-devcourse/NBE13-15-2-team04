@@ -6,7 +6,7 @@ import static org.mockito.Mockito.verify;
 import com.team04.playlist.auth.repository.RefreshTokenRepository;
 import com.team04.playlist.global.security.JwtProvider;
 import com.team04.playlist.library.repository.LibraryRepository;
-import com.team04.playlist.user.UserRepository;
+import com.team04.playlist.user.repository.UserRepository;
 import com.team04.playlist.user.entity.Provider;
 import com.team04.playlist.user.entity.User;
 import java.util.List;
@@ -22,8 +22,6 @@ import org.springframework.security.oauth2.client.authentication.OAuth2Authentic
 import org.springframework.security.oauth2.core.user.DefaultOAuth2User;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Transactional;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.json.JsonMapper;
 
 /**
  * 카카오 로그인 성공 이후 흐름을 실제 빈과 DB(H2, schema.sql)로 검증한다.
@@ -48,14 +46,11 @@ class KakaoLoginIntegrationTest {
     @Autowired
     private JwtProvider jwtProvider;
 
-    @Autowired
-    private JsonMapper jsonMapper;
-
     @MockitoBean
     private RefreshTokenRepository refreshTokenRepository;
 
     @Test
-    @DisplayName("처음 로그인하면 회원과 기본 보관함이 저장되고, 저장된 회원 id로 토큰 2개가 발급된다")
+    @DisplayName("처음 로그인하면 회원과 기본 보관함이 저장되고, 저장된 회원 id로 리프레시 토큰이 발급된다")
     void firstLogin() throws Exception {
         assertThat(userRepository.count()).isZero();
 
@@ -110,15 +105,14 @@ class KakaoLoginIntegrationTest {
         MockHttpServletResponse response = new MockHttpServletResponse();
         successHandler.onAuthenticationSuccess(
                 new MockHttpServletRequest(), response, kakaoAuthentication(kakaoId, nickname));
-        assertThat(response.getStatus()).isEqualTo(200);
+        // 로그인 처리에 성공하면 프론트 성공 페이지로 이동한다.
+        assertThat(response.getRedirectedUrl()).endsWith("/login/success");
         return response;
     }
 
-    // access 토큰은 바디에서, refresh 토큰은 쿠키에서 꺼내 확인한다.
-    private void assertTokensBelongTo(MockHttpServletResponse response, Long userId) throws Exception {
+    // 로그인 응답에는 refresh 토큰 쿠키만 있다. 액세스 토큰은 프론트가 reissue 로 받는다.
+    private void assertTokensBelongTo(MockHttpServletResponse response, Long userId) {
         String expected = String.valueOf(userId);
-        JsonNode body = jsonMapper.readTree(response.getContentAsString());
-        assertThat(jwtProvider.parseAccess(body.get("accessToken").asString()).getSubject()).isEqualTo(expected);
         String refreshToken = response.getCookie("refreshToken").getValue();
         assertThat(jwtProvider.parseRefresh(refreshToken).getSubject()).isEqualTo(expected);
         // 쿠키로 내려준 리프레시 토큰과 같은 값이 해당 회원 id로 저장된다.

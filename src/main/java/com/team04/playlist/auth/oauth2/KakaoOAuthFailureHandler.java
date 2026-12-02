@@ -1,27 +1,26 @@
 package com.team04.playlist.auth.oauth2;
 
 import com.team04.playlist.global.exception.ErrorCode;
-import com.team04.playlist.global.exception.ErrorResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.http.MediaType;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.web.authentication.AuthenticationFailureHandler;
 import org.springframework.stereotype.Component;
-import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 
+/**
+ * 카카오 로그인 실패(사용자 동의 거부, state 불일치, 토큰 교환 실패 등) 시 브라우저를 프론트 실패 페이지로 돌려보낸다.
+ */
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public class KakaoOAuthFailureHandler implements AuthenticationFailureHandler {
 
-    private final JsonMapper jsonMapper;
+    private final LoginRedirectUrls loginRedirectUrls;
 
     @Override
     public void onAuthenticationFailure(
@@ -35,10 +34,6 @@ public class KakaoOAuthFailureHandler implements AuthenticationFailureHandler {
             session.invalidate();
         }
 
-        ErrorCode errorCode = ErrorCode.OAUTH_LOGIN_FAILED;
-        response.setStatus(errorCode.getStatus().value());
-        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-        response.setCharacterEncoding(StandardCharsets.UTF_8.name());
-        response.getWriter().write(jsonMapper.writeValueAsString(ErrorResponse.of(errorCode)));
+        response.sendRedirect(loginRedirectUrls.failure(ErrorCode.OAUTH_LOGIN_FAILED));
     }
 }
