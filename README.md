@@ -154,7 +154,7 @@ erDiagram
 
 | 도메인 | 메서드 | 경로 | 설명 | 권한 | 성공 |
 |---|---|---|---|---|---|
-| 인증 | GET | `/oauth2/authorization/kakao` | 카카오 로그인 시작. 콜백에서 액세스 토큰은 바디, 리프레시 토큰은 HttpOnly 쿠키로 발급 | 공개 | 302 |
+| 인증 | GET | `/oauth2/authorization/kakao` | 카카오 로그인 시작. 로그인 후 리프레시 토큰을 HttpOnly 쿠키로 발급하고 프론트 `/login/success`로 이동 (실패 시 `/login/fail?code=`) | 공개 | 302 |
 | 인증 | POST | `/api/v1/auth/reissue` | 리프레시 토큰으로 토큰 재발급 (리프레시 토큰도 교체) | 공개 | 200 |
 | 인증 | POST | `/api/v1/auth/logout` | 리프레시 토큰 폐기 | 공개 | 204 |
 | 사용자 | GET | `/api/v1/users/me` | 내 정보 조회 | 로그인 | 200 |
@@ -236,6 +236,7 @@ KAKAO_CLIENT_SECRET=<Client Secret>
 
 # 선택: 없으면 application.yaml의 로컬 개발용 기본값을 사용
 JWT_SECRET=<32자 이상 임의 문자열>
+FRONTEND_URL=http://localhost:5173
 CORS_ORIGIN=http://127.0.0.1:5173
 COOKIE_ALLOWED_ORIGINS=http://127.0.0.1:5173,http://localhost:8080
 COOKIE_SECURE=false
@@ -246,6 +247,7 @@ REDIS_PORT=6379
 - `JWT_SECRET`은 32바이트보다 짧으면 실행 시 오류가 발생합니다. 운영 환경에서는 반드시 별도 값으로 설정해 주세요.
 - `COOKIE_ALLOWED_ORIGINS`는 리프레시 토큰 쿠키를 쓰는 재발급·로그아웃 요청을 허용할 출처 목록(쉼표 구분)입니다. 프론트 주소는 `CORS_ORIGIN`과 이 값 양쪽에 들어 있어야 합니다.
 - `COOKIE_SECURE`는 https 배포 환경에서 `true`로 설정합니다.
+- `FRONTEND_URL`은 카카오 로그인 후 브라우저를 돌려보낼 프론트 주소입니다. 프론트를 스프링이 함께 서빙하는 배포 환경에서는 빈 값으로 두면 같은 출처로 이동합니다.
 
 ### 5. 실행
 
@@ -260,7 +262,8 @@ REDIS_PORT=6379
 로그인이 필요한 API를 호출하려면:
 
 1. 브라우저로 [http://localhost:8080/oauth2/authorization/kakao](http://localhost:8080/oauth2/authorization/kakao)에 접속해 카카오 로그인합니다.
-2. 로그인이 끝나면 화면에 표시되는 JSON의 `accessToken` 값을 복사합니다.
+   로그인이 끝나면 프론트 주소(`FRONTEND_URL`)로 이동합니다. 프론트를 띄우지 않았다면 연결 오류 화면이 보이지만, 리프레시 토큰 쿠키는 이미 저장된 상태입니다.
+2. Swagger에서 `POST /api/v1/auth/reissue`를 실행하고 응답의 `accessToken` 값을 복사합니다. (브라우저가 리프레시 토큰 쿠키를 자동으로 보냅니다)
 3. Swagger 우측 상단 **Authorize**에 토큰을 넣습니다. (`Bearer ` 접두사 없이 토큰만)
 
 - 액세스 토큰은 요청 헤더 `Authorization: Bearer <토큰>`으로 보냅니다.

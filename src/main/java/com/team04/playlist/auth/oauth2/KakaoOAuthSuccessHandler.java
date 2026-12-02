@@ -3,35 +3,35 @@ package com.team04.playlist.auth.oauth2;
 
 import com.team04.playlist.auth.cookie.CookieAuthWriter;
 import com.team04.playlist.auth.dto.LoginTokens;
-import com.team04.playlist.auth.dto.TokenResponse;
 import com.team04.playlist.auth.service.OAuthLoginService;
 import com.team04.playlist.global.exception.BusinessException;
 import com.team04.playlist.global.exception.ErrorCode;
-import com.team04.playlist.global.exception.ErrorResponse;
 import com.team04.playlist.user.entity.Provider;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.http.MediaType;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
 import org.springframework.stereotype.Component;
-import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.util.Map;
 
+/**
+ * 카카오 로그인 성공 후 회원 조회·가입과 토큰 발급을 처리하고, 브라우저를 프론트로 돌려보낸다.
+ * 리프레시 토큰만 httpOnly 쿠키로 내려주고, 액세스 토큰은 응답에 담지 않는다.
+ * 프론트는 성공 페이지에서 POST /api/v1/auth/reissue 를 호출해 액세스 토큰을 받는다 (URL에 토큰을 노출하지 않기 위해).
+ */
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public class KakaoOAuthSuccessHandler implements AuthenticationSuccessHandler {
 
     private final OAuthLoginService oAuthLoginService;
-    private final JsonMapper jsonMapper;
     private final CookieAuthWriter cookieAuthWriter;
+    private final LoginRedirectUrls loginRedirectUrls;
 
     @Override
     public void onAuthenticationSuccess(
@@ -43,7 +43,7 @@ public class KakaoOAuthSuccessHandler implements AuthenticationSuccessHandler {
         OAuth2AuthenticationToken oauth = (OAuth2AuthenticationToken) authentication;
         String kakaoId = oauth.getName();
         if (kakaoId == null || kakaoId.isBlank()) {
-            writeError(response, ErrorCode.OAUTH_LOGIN_FAILED);
+            response.sendRedirect(loginRedirectUrls.failure(ErrorCode.OAUTH_LOGIN_FAILED));
             return;
         }
 
@@ -52,33 +52,19 @@ public class KakaoOAuthSuccessHandler implements AuthenticationSuccessHandler {
             tokens = this.oAuthLoginService.login(Provider.KAKAO, kakaoId, nickname(oauth));
         } catch (BusinessException ex) {
             log.warn("OAuth2 login processing failed: {}", ex.getErrorCode());
-            writeError(response, ex.getErrorCode());
+            response.sendRedirect(loginRedirectUrls.failure(ex.getErrorCode()));
             return;
         } catch (RuntimeException ex) {
             log.error("OAuth2 login processing failed", ex);
-            writeError(response, ErrorCode.INTERNAL_SERVER_ERROR);
+            response.sendRedirect(loginRedirectUrls.failure(ErrorCode.INTERNAL_SERVER_ERROR));
             return;
         }
 
-        // 토큰이 담긴 응답은 캐시되지 않도록 한다.
+        // 토큰 쿠키가 담긴 응답은 캐시되지 않도록 한다.
         response.setHeader("Cache-Control", "no-store");
-        // TODO: 지금은 콜백 응답(JSON)이 브라우저 화면에 그대로 표시되어 프론트(SPA)가 액세스 토큰을 읽을 수 없다.
-        //       reissue 구현 시 프론트로 302 리다이렉트하는 방식으로 바꾸고, 토큰 전달 방법을 함께 결정한다.
-        // 리프레시 토큰은 httpOnly 쿠키로, 액세스 토큰만 바디로 내려준다.
-        // 쿠키 헤더는 바디를 쓰기 전에 추가해야 응답에 포함된다.
+        // 쿠키 헤더는 리다이렉트(응답 커밋) 전에 추가해야 응답에 포함된다.
         this.cookieAuthWriter.writeRefresh(response, tokens.refreshToken());
-        writeJson(response, HttpServletResponse.SC_OK, new TokenResponse(tokens.accessToken()));
-    }
-
-    private void writeError(HttpServletResponse response, ErrorCode errorCode) throws IOException {
-        writeJson(response, errorCode.getStatus().value(), ErrorResponse.of(errorCode));
-    }
-
-    private void writeJson(HttpServletResponse response, int status, Object body) throws IOException {
-        response.setStatus(status);
-        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-        response.setCharacterEncoding(StandardCharsets.UTF_8.name());
-        response.getWriter().write(jsonMapper.writeValueAsString(body));
+        response.sendRedirect(loginRedirectUrls.success());
     }
 
     private static void invalidateSession(HttpServletRequest request) {
