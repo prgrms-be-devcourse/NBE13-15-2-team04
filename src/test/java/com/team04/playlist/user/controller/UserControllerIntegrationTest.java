@@ -106,7 +106,7 @@ class UserControllerIntegrationTest {
     }
 
     @Test
-    @DisplayName("내가 만든 플레이리스트를 비공개 포함·삭제 제외하고 만든 순서로 조회한다")
+    @DisplayName("내가 만든 플레이리스트를 비공개 포함·삭제 제외하고 만든 순서로, 공개 여부와 함께 조회한다")
     void getMyPlaylists() throws Exception {
         User me = save("1001", "홍길동");
         User other = save("2002", "임꺽정");
@@ -122,11 +122,13 @@ class UserControllerIntegrationTest {
                 .andExpect(jsonPath("$.content.length()").value(2))
                 .andExpect(jsonPath("$.content[0].playlistId").value(first.getId()))
                 .andExpect(jsonPath("$.content[1].playlistId").value(secret.getId()))
-                .andExpect(jsonPath("$.content[0].ownerNickname").value("홍길동"));
+                .andExpect(jsonPath("$.content[0].ownerNickname").value("홍길동"))
+                .andExpect(jsonPath("$.content[0].isPublic").value(true))
+                .andExpect(jsonPath("$.content[1].isPublic").value(false));
     }
 
     @Test
-    @DisplayName("편집자로 참여 중인 플레이리스트를 비공개 포함·삭제 제외하고 조회한다")
+    @DisplayName("편집자로 참여 중인 플레이리스트를 비공개 포함·삭제 제외하고, 공개 여부와 함께 조회한다")
     void getMyCollaborations() throws Exception {
         User me = save("1001", "홍길동");
         User owner = save("2002", "임꺽정");
@@ -145,7 +147,9 @@ class UserControllerIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content.length()").value(2))
                 .andExpect(jsonPath("$.content[0].playlistId").value(shared.getId()))
-                .andExpect(jsonPath("$.content[1].playlistId").value(secret.getId()));
+                .andExpect(jsonPath("$.content[1].playlistId").value(secret.getId()))
+                .andExpect(jsonPath("$.content[0].isPublic").value(true))
+                .andExpect(jsonPath("$.content[1].isPublic").value(false));
     }
 
     @Test
