@@ -14,9 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
  * 여러 도메인(playlist, collaboration)을 엮는 규칙은 여기서만 다루고, 각 도메인의 서비스만 호출한다.
  * PlaylistService가 UserService를 참조하므로 UserService는 PlaylistService를 참조하지 않는다.
  * (의존 방향: MyPlaylistService → playlist, collaboration → user)
- *
- * TODO: 내 목록에는 비공개 플레이리스트도 섞여 있어 화면에서 구분할 수 있도록
- *       PlaylistSummaryResponse에 공개 여부(isPublic)가 필요하다. (playlist 담당자가 추가 예정)
+ * 내 목록에는 비공개 플레이리스트도 섞여 있으므로, 화면은 응답의 isPublic 으로 공개 여부를 구분한다.
  */
 @Service
 @RequiredArgsConstructor
