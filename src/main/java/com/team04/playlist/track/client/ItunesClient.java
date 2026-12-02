@@ -22,6 +22,9 @@ public class ItunesClient {
     private static final String BASE_URL = "https://itunes.apple.com";
     private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(3);
     private static final Duration READ_TIMEOUT = Duration.ofSeconds(5);
+    // 검색할 스토어 국가. iTunes 검색은 US 스토어가 결과가 가장 풍부해서 우선 US로 둔다 (한국어 검색 개선은 추후 패치)
+    // 검색과 단건 조회(lookup)는 같은 국가여야 검색 결과의 곡을 다시 찾을 수 있다
+    private static final String COUNTRY = "US";
 
     private final RestClient restClient;
     private final JsonMapper jsonMapper;
@@ -47,7 +50,7 @@ public class ItunesClient {
                             .queryParam("term", keyword)
                             .queryParam("media", "music")
                             .queryParam("entity", "song")
-                            .queryParam("country", "KR")
+                            .queryParam("country", COUNTRY)
                             .queryParam("limit", limit)
                             .build())
                     .retrieve()
@@ -71,7 +74,7 @@ public class ItunesClient {
                     .uri(uriBuilder -> uriBuilder.path("/lookup")
                             .queryParam("id", externalId)
                             .queryParam("entity", "song")
-                            .queryParam("country", "KR")
+                            .queryParam("country", COUNTRY)
                             .build())
                     .retrieve()
                     .body(String.class);
