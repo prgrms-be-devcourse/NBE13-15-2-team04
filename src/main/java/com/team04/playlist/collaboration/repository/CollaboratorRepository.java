@@ -25,7 +25,7 @@ public interface CollaboratorRepository extends JpaRepository<Collaborator, Long
     @Modifying
     @Query("delete from Collaborator c where c.playlist.id = :playlistId and c.user.id = :userId")
     int deleteByPlaylistIdAndUserId(@Param("playlistId") Long playlistId, @Param("userId") Long userId);
-}
+
     @Query("select c.playlist.id from Collaborator c where c.user.id = :userId")
     List<Long> findPlaylistIdsByUserId(@Param("userId") Long userId);
 }
