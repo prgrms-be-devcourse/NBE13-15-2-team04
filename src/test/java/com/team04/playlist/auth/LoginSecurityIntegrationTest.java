@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.team04.playlist.global.exception.ErrorCode;
@@ -42,6 +43,9 @@ class LoginSecurityIntegrationTest {
     @Value("${playlist.jwt.secret}")
     private String jwtSecret;
 
+    @Value("${playlist.frontend.url}")
+    private String frontendUrl;
+
     @Nested
     @DisplayName("카카오 로그인")
     class KakaoLogin {
@@ -59,13 +63,13 @@ class LoginSecurityIntegrationTest {
         }
 
         @Test
-        @DisplayName("로그인 시작 없이 들어온 콜백은 실패 핸들러가 401 OAUTH_LOGIN_FAILED로 응답한다")
+        @DisplayName("로그인 시작 없이 들어온 콜백은 실패 핸들러가 OAUTH_LOGIN_FAILED 코드로 프론트 실패 페이지에 리다이렉트한다")
         void callbackWithoutAuthorizationRequest() throws Exception {
-            ResultActions result = mockMvc.perform(get("/login/oauth2/code/kakao")
-                    .param("code", "fake-code")
-                    .param("state", "fake-state"));
-
-            expectError(result, ErrorCode.OAUTH_LOGIN_FAILED);
+            mockMvc.perform(get("/login/oauth2/code/kakao")
+                            .param("code", "fake-code")
+                            .param("state", "fake-state"))
+                    .andExpect(status().isFound())
+                    .andExpect(redirectedUrl(frontendUrl + "/login/fail?code=" + ErrorCode.OAUTH_LOGIN_FAILED.name()));
         }
     }
 

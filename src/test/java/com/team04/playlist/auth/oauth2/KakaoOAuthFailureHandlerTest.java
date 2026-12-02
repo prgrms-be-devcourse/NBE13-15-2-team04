@@ -2,7 +2,6 @@ package com.team04.playlist.auth.oauth2;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.team04.playlist.global.exception.ErrorCode;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -10,16 +9,15 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.oauth2.core.OAuth2Error;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.json.JsonMapper;
 
 class KakaoOAuthFailureHandlerTest {
 
-    private final JsonMapper jsonMapper = JsonMapper.builder().build();
-    private final KakaoOAuthFailureHandler handler = new KakaoOAuthFailureHandler(jsonMapper);
+    private static final String FRONT = "http://localhost:5173";
+
+    private final KakaoOAuthFailureHandler handler = new KakaoOAuthFailureHandler(new LoginRedirectUrls(FRONT));
 
     @Test
-    @DisplayName("소셜 로그인에 실패하면 401 OAUTH_LOGIN_FAILED로 응답하고 실패 원인은 노출하지 않는다")
+    @DisplayName("소셜 로그인에 실패하면 OAUTH_LOGIN_FAILED 코드로 프론트 실패 페이지에 리다이렉트하고 실패 원인은 노출하지 않는다")
     void failure() throws Exception {
         MockHttpServletRequest request = new MockHttpServletRequest();
         MockHttpServletResponse response = new MockHttpServletResponse();
@@ -29,13 +27,10 @@ class KakaoOAuthFailureHandlerTest {
 
         handler.onAuthenticationFailure(request, response, exception);
 
-        ErrorCode errorCode = ErrorCode.OAUTH_LOGIN_FAILED;
-        assertThat(response.getStatus()).isEqualTo(errorCode.getStatus().value());
+        assertThat(response.getStatus()).isEqualTo(302);
+        assertThat(response.getRedirectedUrl()).isEqualTo(FRONT + "/login/fail?code=OAUTH_LOGIN_FAILED");
         assertThat(session.isInvalid()).isTrue();
-
-        JsonNode body = jsonMapper.readTree(response.getContentAsString());
-        assertThat(body.get("code").asString()).isEqualTo(errorCode.name());
-        assertThat(body.get("message").asString()).isEqualTo(errorCode.getMessage());
-        assertThat(response.getContentAsString()).doesNotContain("secret internal detail");
+        assertThat(response.getRedirectedUrl()).doesNotContain("secret");
+        assertThat(response.getContentAsString()).isEmpty();
     }
 }
