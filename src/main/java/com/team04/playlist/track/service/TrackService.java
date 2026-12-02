@@ -17,6 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.IntStream;
 
@@ -43,6 +44,7 @@ public class TrackService {
 
     // 플레이리스트 맨 뒤에 곡 추가 (편집 권한: OWNER, COLLABORATOR)
     // iTunes 호출은 DB 트랜잭션 밖에서 하고, 저장만 짧은 트랜잭션으로 처리한다.
+    // 권한은 iTunes 호출 전에 한 번 빠르게 확인하고, 저장 트랜잭션에서 잠금과 함께 다시 확인한다.
     public PlaylistTrackResponse addTrack(Long playlistId, Long userId, Long externalId) {
         playlistAccessChecker.getEditable(playlistId, userId);
         Track track = findOrSaveTrack(externalId);
@@ -58,8 +60,10 @@ public class TrackService {
         }
     }
 
-    // 트랜잭션 안에서 실행: 중복 확인 → 마지막 순번 + 1로 저장
+    // 트랜잭션 안에서 실행: 플레이리스트 잠금 → 중복 확인 → 마지막 순번 + 1로 저장
+    // 잠금 덕분에 같은 플레이리스트의 동시 추가가 줄을 서므로 MAX + 1이 겹치지 않는다
     private PlaylistTrackResponse appendTrack(Long playlistId, Track track, Long userId) {
+        playlistAccessChecker.getEditableWithLock(playlistId, userId);
         if (playlistTrackRepository.existsByPlaylistIdAndTrackId(playlistId, track.getId())) {
             throw new BusinessException(ErrorCode.TRACK_ALREADY_IN_PLAYLIST);
         }
@@ -71,9 +75,10 @@ public class TrackService {
     }
 
     // 플레이리스트에서 곡 제거 후 뒤 곡들의 순번을 한 칸씩 당김 (편집 권한: OWNER, COLLABORATOR)
+    // 플레이리스트를 잠근 뒤 처리해 동시 삭제·추가와 순번이 꼬이지 않게 한다
     @Transactional
     public void removeTrack(Long playlistId, Long userId, Long trackId) {
-        playlistAccessChecker.getEditable(playlistId, userId);
+        playlistAccessChecker.getEditableWithLock(playlistId, userId);
 
         PlaylistTrack playlistTrack = playlistTrackRepository.findByPlaylistIdAndTrackId(playlistId, trackId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.TRACK_NOT_IN_PLAYLIST));
@@ -82,6 +87,31 @@ public class TrackService {
         playlistTrackRepository.delete(playlistTrack);
         playlistTrackRepository.flush();
         playlistTrackRepository.shiftPositionsAfter(playlistId, removedPosition);
+    }
+
+    // 곡을 목표 순번으로 옮기고, 전체 순번을 1부터 다시 매긴다 (편집 권한: OWNER, COLLABORATOR)
+    // 동시 추가로 같은 순번이 겹쳐 있었다면 여기서 함께 정리된다. 바뀐 곡만 변경 감지로 update된다.
+    // 플레이리스트를 잠근 뒤 목록을 읽어, 두 사람이 동시에 옮겨도 한 사람씩 차례로 반영된다
+    @Transactional
+    public List<PlaylistTrackResponse> moveTrack(Long playlistId, Long userId, Long trackId, int newPosition) {
+        playlistAccessChecker.getEditableWithLock(playlistId, userId);
+
+        List<PlaylistTrack> tracks = new ArrayList<>(
+                playlistTrackRepository.findAllByPlaylistIdOrderByPositionAscIdAsc(playlistId));
+        PlaylistTrack target = tracks.stream()
+                .filter(pt -> pt.getTrack().getId().equals(trackId))
+                .findFirst()
+                .orElseThrow(() -> new BusinessException(ErrorCode.TRACK_NOT_IN_PLAYLIST));
+        if (newPosition < PlaylistTrack.FIRST_POSITION || newPosition > tracks.size()) {
+            throw new BusinessException(ErrorCode.INVALID_POSITION);
+        }
+
+        tracks.remove(target);
+        tracks.add(newPosition - 1, target);
+        for (int i = 0; i < tracks.size(); i++) {
+            tracks.get(i).moveTo(i + 1);
+        }
+        return tracks.stream().map(PlaylistTrackResponse::from).toList();
     }
 
     // 플레이리스트의 곡 목록을 순서대로 조회 (플레이리스트 상세 조회에서 사용)
