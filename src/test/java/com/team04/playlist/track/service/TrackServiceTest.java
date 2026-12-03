@@ -3,7 +3,9 @@ package com.team04.playlist.track.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -19,12 +21,15 @@ import com.team04.playlist.track.entity.PlaylistTrack;
 import com.team04.playlist.track.entity.Track;
 import com.team04.playlist.track.repository.PlaylistTrackRepository;
 import com.team04.playlist.track.repository.TrackRepository;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -86,6 +91,39 @@ class TrackServiceTest {
         verify(itunesClient).search("아이유", 5);
     }
 
+    @Test
+    @DisplayName("검색: KR 스토어에 있는 곡은 한글 정보로, 없는 곡은 US 정보 그대로 (순서 유지)")
+    void searchUsesKoreanTitles() {
+        given(itunesClient.search("IU", 20)).willReturn(List.of(
+                new ItunesTrack(1L, "Through the Night", "IU", "Palette", "img", "preview", 253000),
+                new ItunesTrack(2L, "Celebrity", "IU", "IU 5th Album", "img", "preview", 195000),
+                new ItunesTrack(3L, "Shake It Off", "Taylor Swift", "1989", "img", "preview", 219000)
+        ));
+        given(itunesClient.lookupKorean(List.of(1L, 2L, 3L))).willReturn(Map.of(
+                1L, new ItunesTrack(1L, "밤편지", "아이유", "Palette", "img", "preview", 253000),
+                2L, new ItunesTrack(2L, "셀러브리티", "아이유", "IU 5th Album 'LILAC'", "img", "preview", 195000)
+        ));
+
+        List<TrackSearchResponse> result = trackService.search("IU", null);
+
+        assertThat(result).extracting(TrackSearchResponse::title).containsExactly("밤편지", "셀러브리티", "Shake It Off");
+        assertThat(result).extracting(TrackSearchResponse::artist).containsExactly("아이유", "아이유", "Taylor Swift");
+    }
+
+    @Test
+    @DisplayName("검색: 한글 정보 조회는 저장 가능한 곡 id만 모아 한 번에 요청")
+    void searchLooksUpKoreanOnceWithValidIds() {
+        given(itunesClient.search("test", 20)).willReturn(List.of(
+                new ItunesTrack(1L, "정상 곡", "가수", null, null, null, null),
+                new ItunesTrack(2L, null, "가수", null, null, null, null),
+                new ItunesTrack(3L, "정상 곡2", "가수", null, null, null, null)
+        ));
+
+        trackService.search("test", null);
+
+        verify(itunesClient).lookupKorean(List.of(1L, 3L));
+    }
+
     // ===== 곡 추가 =====
 
     @Test
@@ -128,6 +166,20 @@ class TrackServiceTest {
 
         assertThat(savedPlaylistTrack().getPosition()).isEqualTo(6);
         assertThat(response.order()).isEqualTo(6);
+    }
+
+    @Test
+    @DisplayName("추가: 마지막 순번을 읽기 전에 플레이리스트를 잠근다 (동시 추가 순번 겹침 방지)")
+    void addLocksPlaylistBeforeReadingLastPosition() {
+        givenSavedTrack();
+        givenPlaylistWithLastPosition(5);
+
+        trackService.addTrack(PLAYLIST_ID, USER_ID, EXTERNAL_ID);
+
+        InOrder inOrder = inOrder(playlistAccessChecker, playlistTrackRepository);
+        inOrder.verify(playlistAccessChecker).getEditableWithLock(PLAYLIST_ID, USER_ID);
+        inOrder.verify(playlistTrackRepository).findMaxPosition(PLAYLIST_ID);
+        inOrder.verify(playlistTrackRepository).saveAndFlush(any(PlaylistTrack.class));
     }
 
     @Test
@@ -187,6 +239,106 @@ class TrackServiceTest {
         assertThat(response.trackId()).isEqualTo(15L);
     }
 
+    // ===== 곡 제거 =====
+
+    @Test
+    @DisplayName("제거: 곡을 지우고 그 뒤 곡들의 순번을 한 칸씩 당긴다")
+    void removeTrack() {
+        Track track = withId(Track.create(EXTERNAL_ID, "밤편지", "아이유", "Palette", "img", "preview", 253000), 15L);
+        PlaylistTrack target = PlaylistTrack.create(PLAYLIST_ID, track, 3, USER_ID);
+        given(playlistTrackRepository.findByPlaylistIdAndTrackId(PLAYLIST_ID, 15L)).willReturn(Optional.of(target));
+
+        trackService.removeTrack(PLAYLIST_ID, USER_ID, 15L);
+
+        InOrder inOrder = inOrder(playlistAccessChecker, playlistTrackRepository);
+        inOrder.verify(playlistAccessChecker).getEditableWithLock(PLAYLIST_ID, USER_ID);
+        inOrder.verify(playlistTrackRepository).delete(target);
+        inOrder.verify(playlistTrackRepository).flush();
+        inOrder.verify(playlistTrackRepository).shiftPositionsAfter(PLAYLIST_ID, 3);
+    }
+
+    @Test
+    @DisplayName("제거: 플레이리스트에 담기지 않은 곡 → 404 TRACK_NOT_IN_PLAYLIST")
+    void removeTrackNotInPlaylist() {
+        given(playlistTrackRepository.findByPlaylistIdAndTrackId(PLAYLIST_ID, 15L)).willReturn(Optional.empty());
+
+        assertError(() -> trackService.removeTrack(PLAYLIST_ID, USER_ID, 15L), ErrorCode.TRACK_NOT_IN_PLAYLIST);
+        verify(playlistTrackRepository, never()).shiftPositionsAfter(any(), anyInt());
+    }
+
+    @Test
+    @DisplayName("제거: 편집 권한이 없으면 권한 검사기의 에러를 그대로 전달하고 아무것도 지우지 않음")
+    void removeTrackWithoutPermission() {
+        given(playlistAccessChecker.getEditableWithLock(PLAYLIST_ID, USER_ID))
+                .willThrow(new BusinessException(ErrorCode.NOT_PLAYLIST_EDITOR));
+
+        assertError(() -> trackService.removeTrack(PLAYLIST_ID, USER_ID, 15L), ErrorCode.NOT_PLAYLIST_EDITOR);
+        verify(playlistTrackRepository, never()).delete(any());
+    }
+
+    // ===== 곡 순서 변경 =====
+
+    @Test
+    @DisplayName("순서 변경: 뒤로 이동 (1번 → 3번) 하면 사이 곡들이 한 칸씩 앞으로 당겨진다")
+    void moveTrackBackward() {
+        List<PlaylistTrack> tracks = givenPlaylistTracks(1, 2, 3, 4);
+
+        List<PlaylistTrackResponse> result = trackService.moveTrack(PLAYLIST_ID, USER_ID, 1L, 3);
+
+        assertThat(result).extracting(PlaylistTrackResponse::trackId).containsExactly(2L, 3L, 1L, 4L);
+        assertThat(result).extracting(PlaylistTrackResponse::order).containsExactly(1, 2, 3, 4);
+        assertThat(tracks).extracting(PlaylistTrack::getPosition).containsExactly(3, 1, 2, 4);
+        verify(playlistAccessChecker).getEditableWithLock(PLAYLIST_ID, USER_ID);
+    }
+
+    @Test
+    @DisplayName("순서 변경: 앞으로 이동 (4번 → 1번) 하면 사이 곡들이 한 칸씩 뒤로 밀린다")
+    void moveTrackForward() {
+        List<PlaylistTrack> tracks = givenPlaylistTracks(1, 2, 3, 4);
+
+        List<PlaylistTrackResponse> result = trackService.moveTrack(PLAYLIST_ID, USER_ID, 4L, 1);
+
+        assertThat(result).extracting(PlaylistTrackResponse::trackId).containsExactly(4L, 1L, 2L, 3L);
+        assertThat(tracks).extracting(PlaylistTrack::getPosition).containsExactly(2, 3, 4, 1);
+    }
+
+    @Test
+    @DisplayName("순서 변경: 동시 추가로 겹친 순번(1, 2, 2)도 1, 2, 3으로 다시 매겨진다")
+    void moveTrackNormalizesDuplicatedPositions() {
+        List<PlaylistTrack> tracks = givenPlaylistTracks(1, 2, 2);
+
+        trackService.moveTrack(PLAYLIST_ID, USER_ID, 3L, 3);
+
+        assertThat(tracks).extracting(PlaylistTrack::getPosition).containsExactly(1, 2, 3);
+    }
+
+    @Test
+    @DisplayName("순서 변경: 목표 순번이 0이거나 곡 수보다 크면 400 INVALID_POSITION")
+    void moveTrackOutOfRange() {
+        givenPlaylistTracks(1, 2, 3);
+
+        assertError(() -> trackService.moveTrack(PLAYLIST_ID, USER_ID, 1L, 0), ErrorCode.INVALID_POSITION);
+        assertError(() -> trackService.moveTrack(PLAYLIST_ID, USER_ID, 1L, 4), ErrorCode.INVALID_POSITION);
+    }
+
+    @Test
+    @DisplayName("순서 변경: 플레이리스트에 담기지 않은 곡 → 404 TRACK_NOT_IN_PLAYLIST")
+    void moveTrackNotInPlaylist() {
+        givenPlaylistTracks(1, 2, 3);
+
+        assertError(() -> trackService.moveTrack(PLAYLIST_ID, USER_ID, 99L, 1), ErrorCode.TRACK_NOT_IN_PLAYLIST);
+    }
+
+    @Test
+    @DisplayName("순서 변경: 편집 권한이 없으면 권한 검사기의 에러를 그대로 전달하고 목록을 조회하지 않음")
+    void moveTrackWithoutPermission() {
+        given(playlistAccessChecker.getEditableWithLock(PLAYLIST_ID, USER_ID))
+                .willThrow(new BusinessException(ErrorCode.NOT_PLAYLIST_EDITOR));
+
+        assertError(() -> trackService.moveTrack(PLAYLIST_ID, USER_ID, 1L, 2), ErrorCode.NOT_PLAYLIST_EDITOR);
+        verify(playlistTrackRepository, never()).findAllByPlaylistIdOrderByPositionAscIdAsc(any());
+    }
+
     // ===== 곡 목록 조회 =====
 
     @Test
@@ -217,6 +369,18 @@ class TrackServiceTest {
     }
 
     // ===== 도우미 =====
+
+    // 곡 id가 1, 2, 3 ... 이고 순번이 주어진 값인 곡 목록을 저장소가 돌려주도록 설정
+    private List<PlaylistTrack> givenPlaylistTracks(int... positions) {
+        List<PlaylistTrack> tracks = new ArrayList<>();
+        for (int i = 0; i < positions.length; i++) {
+            long id = i + 1;
+            Track track = withId(Track.create(id, "곡" + id, "가수", null, null, null, null), id);
+            tracks.add(PlaylistTrack.create(PLAYLIST_ID, track, positions[i], USER_ID));
+        }
+        given(playlistTrackRepository.findAllByPlaylistIdOrderByPositionAscIdAsc(PLAYLIST_ID)).willReturn(tracks);
+        return tracks;
+    }
 
     private Track givenSavedTrack() {
         Track track = withId(Track.create(EXTERNAL_ID, "밤편지", "아이유", "Palette", "img", "preview", 253000), 15L);

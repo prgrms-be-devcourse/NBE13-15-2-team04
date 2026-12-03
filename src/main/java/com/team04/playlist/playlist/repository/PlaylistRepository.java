@@ -1,6 +1,7 @@
 package com.team04.playlist.playlist.repository;
 
 import com.team04.playlist.playlist.entity.Playlist;
+import jakarta.persistence.LockModeType;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -9,6 +10,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -17,6 +19,12 @@ public interface PlaylistRepository extends JpaRepository<Playlist, Long> {
 
     // 삭제되지 않은 플레이리스트만 찾음. 삭제된 것은 없는것으로 취급
     Optional<Playlist> findByIdAndDeletedAtIsNull(Long id);
+
+    // 위와 같지만 행을 잠근다 (SELECT ... FOR UPDATE). 트랜잭션이 끝날 때까지 같은 플레이리스트의 다른 잠금 요청은 대기
+    // 곡 추가·삭제·순서 변경이 같은 플레이리스트에서 동시에 일어나 순번이 꼬이는 것을 막는다
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select p from Playlist p where p.id = :id and p.deletedAt is null")
+    Optional<Playlist> findByIdForUpdate(@Param("id") Long id);
 
     // 공개 목록 조회. owner 조인으로 닉네임 N+1 방지
     @EntityGraph(attributePaths = "owner")

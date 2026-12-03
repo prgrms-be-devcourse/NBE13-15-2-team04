@@ -58,6 +58,12 @@ spring:
     # TTL·직렬화·null 캐시 여부는 RedisConfig에서 설정한다. (spring.cache.redis.*는 적용되지 않음)
     type: redis
 
+server:
+  request:
+    header:
+      forwarded:
+        strategy: framework
+
 playlist:
   jwt:
     secret: ${JWT_SECRET:local-dev-only-jwt-secret-change-me-in-production}
