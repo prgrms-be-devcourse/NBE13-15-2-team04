@@ -2,6 +2,7 @@ plugins {
     id 'java'
     id 'org.springframework.boot' version '4.2.0'
     id 'io.spring.dependency-management' version '1.1.7'
+    id 'jacoco'
 }
 
 group = 'com.team04'
@@ -53,4 +54,20 @@ tasks.named('test') {
     useJUnitPlatform()
     // 테스트는 항상 test 프로필(H2 DB, 테스트용 키)로 실행
     systemProperty 'spring.profiles.active', 'test'
+    // 테스트가 끝나면 커버리지 리포트를 만든다
+    finalizedBy 'jacocoTestReport'
+}
+
+jacoco {
+    toolVersion = '0.8.11'
+}
+
+// 커버리지 리포트: build/reports/jacoco/test/html/index.html
+tasks.named('jacocoTestReport') {
+    dependsOn 'test'
+    reports {
+        html.required = true
+        xml.required = true
+        csv.required = false
+    }
 }
