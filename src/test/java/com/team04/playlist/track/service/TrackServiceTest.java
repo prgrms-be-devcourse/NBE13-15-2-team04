@@ -23,6 +23,7 @@ import com.team04.playlist.track.repository.PlaylistTrackRepository;
 import com.team04.playlist.track.repository.TrackRepository;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.DisplayName;
@@ -88,6 +89,39 @@ class TrackServiceTest {
         trackService.search("  아이유  ", 5);
 
         verify(itunesClient).search("아이유", 5);
+    }
+
+    @Test
+    @DisplayName("검색: KR 스토어에 있는 곡은 한글 정보로, 없는 곡은 US 정보 그대로 (순서 유지)")
+    void searchUsesKoreanTitles() {
+        given(itunesClient.search("IU", 20)).willReturn(List.of(
+                new ItunesTrack(1L, "Through the Night", "IU", "Palette", "img", "preview", 253000),
+                new ItunesTrack(2L, "Celebrity", "IU", "IU 5th Album", "img", "preview", 195000),
+                new ItunesTrack(3L, "Shake It Off", "Taylor Swift", "1989", "img", "preview", 219000)
+        ));
+        given(itunesClient.lookupKorean(List.of(1L, 2L, 3L))).willReturn(Map.of(
+                1L, new ItunesTrack(1L, "밤편지", "아이유", "Palette", "img", "preview", 253000),
+                2L, new ItunesTrack(2L, "셀러브리티", "아이유", "IU 5th Album 'LILAC'", "img", "preview", 195000)
+        ));
+
+        List<TrackSearchResponse> result = trackService.search("IU", null);
+
+        assertThat(result).extracting(TrackSearchResponse::title).containsExactly("밤편지", "셀러브리티", "Shake It Off");
+        assertThat(result).extracting(TrackSearchResponse::artist).containsExactly("아이유", "아이유", "Taylor Swift");
+    }
+
+    @Test
+    @DisplayName("검색: 한글 정보 조회는 저장 가능한 곡 id만 모아 한 번에 요청")
+    void searchLooksUpKoreanOnceWithValidIds() {
+        given(itunesClient.search("test", 20)).willReturn(List.of(
+                new ItunesTrack(1L, "정상 곡", "가수", null, null, null, null),
+                new ItunesTrack(2L, null, "가수", null, null, null, null),
+                new ItunesTrack(3L, "정상 곡2", "가수", null, null, null, null)
+        ));
+
+        trackService.search("test", null);
+
+        verify(itunesClient).lookupKorean(List.of(1L, 3L));
     }
 
     // ===== 곡 추가 =====

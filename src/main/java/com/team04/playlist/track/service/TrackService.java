@@ -19,6 +19,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.IntStream;
 
 @Service
@@ -36,8 +37,14 @@ public class TrackService {
     public List<TrackSearchResponse> search(String keyword, Integer limit) {
         int size = (limit == null) ? Track.DEFAULT_SEARCH_LIMIT : limit;
 
-        return itunesClient.search(keyword.trim(), size).stream()
+        List<ItunesTrack> found = itunesClient.search(keyword.trim(), size).stream()
                 .filter(ItunesTrack::hasRequiredFields)
+                .toList();
+
+        // US 검색 결과의 id로 KR 스토어를 한 번 더 조회해 한글 제목으로 바꾼다 (KR에 없는 곡은 US 정보 유지, 순서 유지)
+        Map<Long, ItunesTrack> korean = itunesClient.lookupKorean(found.stream().map(ItunesTrack::trackId).toList());
+        return found.stream()
+                .map(track -> korean.getOrDefault(track.trackId(), track))
                 .map(TrackSearchResponse::from)
                 .toList();
     }
