@@ -2,8 +2,11 @@ package com.team04.playlist.playlist.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 
 import com.team04.playlist.collaboration.service.CollaboratorReaderService;
 import com.team04.playlist.global.exception.BusinessException;
@@ -109,6 +112,36 @@ class PlaylistAccessCheckerTest {
         assertThat(checker.getEditable(PLAYLIST_ID, COLLABORATOR_ID)).isSameAs(playlist);
     }
 
+    // ===== 트랙 편집 + 잠금 (getEditableWithLock) =====
+
+    @Test
+    @DisplayName("편집+잠금: OWNER·COLLABORATOR → 잠금 조회로 가져와 통과")
+    void editWithLockByOwnerAndCollaborator() {
+        Playlist playlist = givenLockedPlaylist(false);
+        givenCollaborator(COLLABORATOR_ID);
+
+        assertThat(checker.getEditableWithLock(PLAYLIST_ID, OWNER_ID)).isSameAs(playlist);
+        assertThat(checker.getEditableWithLock(PLAYLIST_ID, COLLABORATOR_ID)).isSameAs(playlist);
+        verify(playlistRepository, never()).findByIdAndDeletedAtIsNull(any());
+    }
+
+    @Test
+    @DisplayName("편집+잠금: 비로그인 → 401, 공개 + VIEWER → 403 NOT_PLAYLIST_EDITOR")
+    void editWithLockDenied() {
+        givenLockedPlaylist(true);
+
+        assertError(() -> checker.getEditableWithLock(PLAYLIST_ID, null), ErrorCode.UNAUTHORIZED);
+        assertError(() -> checker.getEditableWithLock(PLAYLIST_ID, VIEWER_ID), ErrorCode.NOT_PLAYLIST_EDITOR);
+    }
+
+    @Test
+    @DisplayName("편집+잠금: 없거나 삭제된 플레이리스트 → 404 PLAYLIST_NOT_FOUND")
+    void editWithLockNotFound() {
+        given(playlistRepository.findByIdForUpdate(PLAYLIST_ID)).willReturn(Optional.empty());
+
+        assertError(() -> checker.getEditableWithLock(PLAYLIST_ID, OWNER_ID), ErrorCode.PLAYLIST_NOT_FOUND);
+    }
+
     // ===== OWNER 전용 (getOwned) =====
 
     @Test
@@ -165,6 +198,12 @@ class PlaylistAccessCheckerTest {
     private Playlist givenPlaylist(boolean isPublic) {
         Playlist playlist = newPlaylist(isPublic);
         given(playlistRepository.findByIdAndDeletedAtIsNull(PLAYLIST_ID)).willReturn(Optional.of(playlist));
+        return playlist;
+    }
+
+    private Playlist givenLockedPlaylist(boolean isPublic) {
+        Playlist playlist = newPlaylist(isPublic);
+        given(playlistRepository.findByIdForUpdate(PLAYLIST_ID)).willReturn(Optional.of(playlist));
         return playlist;
     }
 
