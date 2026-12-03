@@ -25,14 +25,24 @@ export class ApiError extends Error {
   }
 }
 
+// 화면에 보여 줄 에러 문구. 서버 메시지가 없으면 기본 문구를 쓴다.
+export function errorMessage(e: unknown, fallback = '문제가 생겼어요. 잠시 후 다시 시도해 주세요.'): string {
+  if (e instanceof ApiError) return e.message || fallback
+  return fallback
+}
+
+export function isApiError(e: unknown, code: string): boolean {
+  return e instanceof ApiError && e.code === code
+}
+
 type Method = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'
 
 interface RequestOptions {
-  // false 면 Authorization 헤더를 붙이지 않는다 (공개 API, 재발급·로그아웃).
+  // false 면 Authorization 헤더를 붙이지 않고, 401 이어도 재발급을 시도하지 않는다 (재발급·로그아웃).
   auth?: boolean
 }
 
-async function request<T>(method: Method, path: string, body?: unknown, { auth = true }: RequestOptions = {}): Promise<T> {
+async function send<T>(method: Method, path: string, body: unknown, auth: boolean): Promise<T> {
   const headers: Record<string, string> = {}
   if (body !== undefined) headers['Content-Type'] = 'application/json'
   if (auth && accessToken) headers.Authorization = `Bearer ${accessToken}`
@@ -50,21 +60,45 @@ async function request<T>(method: Method, path: string, body?: unknown, { auth =
   return data as T
 }
 
-// 리프레시 쿠키로 액세스 토큰을 다시 받는다. 실패하면 로그인되지 않은 상태로 본다.
-export async function reissue(): Promise<boolean> {
+async function request<T>(method: Method, path: string, body?: unknown, { auth = true }: RequestOptions = {}): Promise<T> {
   try {
-    const data = await request<TokenResponse>('POST', '/api/v1/auth/reissue', undefined, { auth: false })
-    setAccessToken(data.accessToken)
-    return true
-  } catch {
-    setAccessToken(null)
-    return false
+    return await send<T>(method, path, body, auth)
+  } catch (e) {
+    // 액세스 토큰이 만료됐으면 한 번만 재발급하고 다시 보낸다.
+    if (auth && accessToken && e instanceof ApiError && e.status === 401 && (await reissue())) {
+      return send<T>(method, path, body, auth)
+    }
+    throw e
   }
 }
 
+// 재발급은 동시에 한 번만 보낸다. 리프레시 토큰은 쓸 때마다 교체되므로,
+// 두 요청이 같은 토큰으로 동시에 재발급하면 뒤의 요청은 이미 폐기된 토큰을 쓰게 된다.
+let reissuing: Promise<boolean> | null = null
+
+// 리프레시 쿠키로 액세스 토큰을 다시 받는다. 실패하면 로그인되지 않은 상태로 본다.
+export function reissue(): Promise<boolean> {
+  reissuing ??= send<TokenResponse>('POST', '/api/v1/auth/reissue', undefined, false)
+    .then((data) => {
+      setAccessToken(data.accessToken)
+      return true
+    })
+    .catch(() => {
+      setAccessToken(null)
+      return false
+    })
+    .finally(() => {
+      reissuing = null
+    })
+  return reissuing
+}
+
 export async function logout(): Promise<void> {
-  await request<void>('POST', '/api/v1/auth/logout', undefined, { auth: false })
-  setAccessToken(null)
+  try {
+    await send<void>('POST', '/api/v1/auth/logout', undefined, false)
+  } finally {
+    setAccessToken(null)
+  }
 }
 
 export const api = {

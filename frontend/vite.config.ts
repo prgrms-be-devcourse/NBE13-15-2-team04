@@ -26,6 +26,8 @@ export default defineConfig({
     port: 5173,
     proxy: {
       '/api': toBackend,
+      // 카카오 로그인 시작 주소도 백엔드로 넘긴다. 배포 때처럼 같은 출처에서 로그인을 시작하게 된다.
+      '/oauth2': toBackend,
     },
   },
 })
