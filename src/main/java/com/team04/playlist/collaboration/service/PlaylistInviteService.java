@@ -17,6 +17,7 @@ import jakarta.persistence.EntityManager;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -77,7 +78,12 @@ public class PlaylistInviteService {
         userService.getUserSummary(userId);
         User user = entityManager.getReference(User.class, userId);
         User inviter = entityManager.getReference(User.class, invite.getCreatedBy());
-        collaboratorRepository.save(Collaborator.create(playlist, user, inviter));
+        try {
+            collaboratorRepository.save(Collaborator.create(playlist, user, inviter));
+        } catch (DataIntegrityViolationException e) {
+            // 같은 사람이 동시에 두 번 수락하면 둘 다 위 확인을 통과하고, 늦은 쪽 저장이 uk_collaborator에 걸린다 -> 409
+            throw new BusinessException(ErrorCode.ALREADY_COLLABORATOR);
+        }
         return InviteAcceptResponse.of(playlist.getId(), userId);
     }
 
