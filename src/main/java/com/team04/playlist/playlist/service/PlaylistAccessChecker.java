@@ -8,6 +8,7 @@ import com.team04.playlist.playlist.entity.PlaylistRole;
 import com.team04.playlist.playlist.repository.PlaylistRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 
@@ -38,6 +39,22 @@ public class PlaylistAccessChecker {
     public Playlist getEditable(Long playlistId, Long userId) {
         requireLogin(userId);
         Playlist playlist = findActive(playlistId);
+        PlaylistRole role = resolveRole(playlist, userId);
+        checkPrivateAccess(playlist, role);
+
+        if (role == PlaylistRole.VIEWER) {
+            throw new BusinessException(ErrorCode.NOT_PLAYLIST_EDITOR);
+        }
+        return playlist;
+    }
+
+    // 수정(편집) 권한 조회 + 플레이리스트 행 비관적 락 (트랙 추가·삭제·순서 변경용)
+    // 잠금은 호출한 쪽 트랜잭션이 끝날 때 풀리므로, 트랜잭션 밖에서 부르면 바로 예외가 나도록 MANDATORY
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Playlist getEditableWithLock(Long playlistId, Long userId) {
+        requireLogin(userId);
+        Playlist playlist = playlistRepository.findByIdForUpdate(playlistId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.PLAYLIST_NOT_FOUND));
         PlaylistRole role = resolveRole(playlist, userId);
         checkPrivateAccess(playlist, role);
 
