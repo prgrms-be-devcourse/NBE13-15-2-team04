@@ -30,6 +30,14 @@ public interface PlaylistRepository extends JpaRepository<Playlist, Long> {
     @EntityGraph(attributePaths = "owner")
     Page<Playlist> findByIsPublicTrueAndDeletedAtIsNull(Pageable pageable);
 
+    // 제목 검색. 공개·삭제 안 된 것 중 제목에 pattern이 들어간 것 (대소문자 무시)
+    @EntityGraph(attributePaths = "owner")
+    @Query(value = "select p from Playlist p where p.isPublic = true and p.deletedAt is null "
+            + "and lower(p.title) like :pattern escape '!'",
+            countQuery = "select count(p) from Playlist p where p.isPublic = true and p.deletedAt is null "
+                    + "and lower(p.title) like :pattern escape '!'")
+    Page<Playlist> searchPublicByTitle(@Param("pattern") String pattern, Pageable pageable);
+
     // 랭킹용. 공개·삭제 안 된 것 중 정렬 기준 상위 100개를 쿼리 한 번에 (List 반환이라 COUNT 쿼리 없음)
     @EntityGraph(attributePaths = "owner")
     List<Playlist> findTop100ByIsPublicTrueAndDeletedAtIsNull(Sort sort);

@@ -20,6 +20,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -67,19 +68,25 @@ public class PlaylistController {
 
     @Operation(
             summary = "공개 플레이리스트 목록",
-            description = "로그인 없이 조회할 수 있습니다. 공개이고 삭제되지 않은 플레이리스트만 페이지 단위로 조회합니다.")
+            description = "로그인 없이 조회할 수 있습니다. 공개이고 삭제되지 않은 플레이리스트만 페이지 단위로 조회합니다. "
+                    + "q를 보내면 제목에 그 글자가 들어간 것만 찾습니다(대소문자 무시).")
     @ApiResponses({
             // content를 비워 두면 반환 타입(PageResponse<PlaylistSummaryResponse>)으로 목록 한 줄 모양까지 문서에 나온다
             @ApiResponse(responseCode = "200", description = "조회 성공"),
-            @ApiResponse(responseCode = "400", description = "INVALID_INPUT (잘못된 sort)",
+            @ApiResponse(responseCode = "400", description = "INVALID_INPUT (잘못된 sort, 30자 넘는 q)",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     @GetMapping
     public ResponseEntity<PageResponse<PlaylistSummaryResponse>> getPublicPlaylists(
             @Parameter(description = "정렬: latest(최신순), likes(좋아요순)", example = "latest") @RequestParam(defaultValue = "latest") String sort,
             @Parameter(description = "페이지 번호 (0부터)", example = "0") @RequestParam(defaultValue = "0") int page,
-            @Parameter(description = "페이지 크기 (최대 50)", example = "20") @RequestParam(defaultValue = "20") int size) {
-        PageResponse<PlaylistSummaryResponse> response = playlistService.getPublicPlaylists(PlaylistSort.from(sort), page, size);
+            @Parameter(description = "페이지 크기 (최대 50)", example = "20") @RequestParam(defaultValue = "20") int size,
+            @Parameter(description = "제목 검색어 (30자 이하, 없으면 전체 목록)", example = "출근")
+            @Size(max = 30, message = "검색어는 30자 이하여야 합니다.") @RequestParam(required = false) String q) {
+        PlaylistSort playlistSort = PlaylistSort.from(sort);
+        PageResponse<PlaylistSummaryResponse> response = (q == null || q.isBlank())
+                ? playlistService.getPublicPlaylists(playlistSort, page, size)
+                : playlistService.searchPublicPlaylists(q, playlistSort, page, size);
         return ResponseEntity.ok(response);
     }
 

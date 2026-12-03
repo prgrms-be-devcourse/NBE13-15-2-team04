@@ -30,6 +30,7 @@ import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.util.ReflectionTestUtils;
 
 class PlaylistInviteServiceTest {
@@ -178,6 +179,15 @@ class PlaylistInviteServiceTest {
         verify(collaboratorRepository, never()).save(any());
     }
 
+
+    @Test
+    @DisplayName("수락: 동시에 두 번 수락해 저장이 uk_collaborator에 걸림 → 409 ALREADY_COLLABORATOR")
+    void acceptDuplicatedAtSameTime() {
+        givenInvite(LocalDateTime.now().plusDays(1));
+        given(collaboratorRepository.save(any())).willThrow(new DataIntegrityViolationException("uk_collaborator"));
+
+        assertError(() -> inviteService.accept(TOKEN, GUEST_ID), ErrorCode.ALREADY_COLLABORATOR);
+    }
 
     // TOKEN으로 10번 플레이리스트의 초대 링크를 찾고, 검사기가 그 플레이리스트를 주도록 설정한다
     private void givenInvite(LocalDateTime expiresAt) {

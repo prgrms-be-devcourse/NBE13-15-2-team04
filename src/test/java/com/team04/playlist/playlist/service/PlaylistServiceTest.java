@@ -148,6 +148,17 @@ class PlaylistServiceTest {
     }
 
     @Test
+    @DisplayName("제목 검색: 앞뒤 공백 제거, 소문자로, %·_·!는 글자 그대로 찾게 !를 붙여 '%검색어%'로")
+    void searchPublicPlaylists() {
+        given(playlistRepository.searchPublicByTitle(any(), any()))
+                .willAnswer(invocation -> new PageImpl<>(List.of(), invocation.getArgument(1), 0));
+
+        playlistService.searchPublicPlaylists("  100%_Ab! ", PlaylistSort.LATEST, 0, 20);
+
+        verify(playlistRepository).searchPublicByTitle(eq("%100!%!_ab!!%"), any(Pageable.class));
+    }
+
+    @Test
     @DisplayName("보관함용 목록: 내가 공동작업자인 id도 함께 넘김, id 오름차순, size 100 → 50, 내 비공개는 isPublic false")
     void getVisiblePlaylistsByIds() {
         Playlist playlist = Playlist.create(owner, "제목", null, false);
