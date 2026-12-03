@@ -4,13 +4,15 @@ import { playlistsApi } from '../api/endpoints.ts'
 import { useAuth } from '../auth/auth-context.ts'
 import { initial } from '../lib/format.ts'
 import Icon from './Icon.tsx'
+import NicknameModal from './NicknameModal.tsx'
 import PlaylistFormModal from './PlaylistFormModal.tsx'
 
 export default function Header() {
-  const { ready, user, logout, refreshLibrary } = useAuth()
+  const { ready, user, setUser, logout, refreshLibrary } = useAuth()
   const navigate = useNavigate()
   const [creating, setCreating] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
+  const [editingNickname, setEditingNickname] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
 
   // 메뉴 바깥을 누르면 닫는다.
@@ -70,6 +72,18 @@ export default function Header() {
                   type="button"
                   role="menuitem"
                   className="menu-item"
+                  onClick={() => {
+                    setMenuOpen(false)
+                    setEditingNickname(true)
+                  }}
+                >
+                  <Icon name="pencil" size={18} />
+                  닉네임 변경
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="menu-item"
                   onClick={async () => {
                     setMenuOpen(false)
                     await logout()
@@ -88,6 +102,17 @@ export default function Header() {
         <Link to="/signin" className="btn light small">
           로그인
         </Link>
+      )}
+
+      {editingNickname && user && (
+        <NicknameModal
+          current={user.nickname}
+          onClose={() => setEditingNickname(false)}
+          onSaved={(updated) => {
+            setUser(updated)
+            setEditingNickname(false)
+          }}
+        />
       )}
 
       {creating && (
