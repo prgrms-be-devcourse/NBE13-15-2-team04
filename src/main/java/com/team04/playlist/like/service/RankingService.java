@@ -24,7 +24,10 @@ public class RankingService {
     public RankingResponse getTop100() {
         List<RankingPlaylistResponse> items = playlistService.getTop100LikedPublicPlaylists().stream()
                 .map(playlist -> RankingPlaylistResponse.of(
-                        playlist.playlistId(), playlist.title(), playlist.ownerNickname(), playlist.likeCount()))
+                        playlist.playlistId(),
+                        playlist.title(),
+                        playlist.ownerNickname(),
+                        playlist.likeCount()))
                 .toList();
         return RankingResponse.from(items);
     }
