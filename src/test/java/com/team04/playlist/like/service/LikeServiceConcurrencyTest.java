@@ -182,4 +182,27 @@ class LikeServiceConcurrencyTest {
         return jdbcTemplate.queryForObject("SELECT COUNT(*) FROM playlist_like WHERE playlist_id = ?", Integer.class,
                 playlistId);
     }
+
+    @Test
+    @DisplayName("10명은 취소, 다른 10명은 좋아요를 동시에 → like_count 10, 좋아요 행 10")
+    void likeAndUnlikeAtOnce() throws InterruptedException {
+        List<Long> unlikers = userIds.subList(0, THREADS / 2);       // 미리 좋아요한 10명 → 취소
+        List<Long> likers = userIds.subList(THREADS / 2, THREADS);   // 새로 좋아요할 10명
+        unlikers.forEach(userId -> likeService.like(userId, playlistId));
+
+        List<Runnable> tasks = new ArrayList<>();
+        for (int i = 0; i < unlikers.size(); i++) {
+            Long unliker = unlikers.get(i);
+            Long liker = likers.get(i);
+            tasks.add(() -> likeService.unlike(unliker, playlistId));
+            tasks.add(() -> likeService.like(liker, playlistId));
+        }
+
+        List<Throwable> errors = runConcurrently(tasks);
+
+        assertThat(errors).isEmpty();
+        assertThat(likeCount()).isEqualTo(THREADS / 2);
+        assertThat(likeRows()).isEqualTo(THREADS / 2);
+    }
+
 }

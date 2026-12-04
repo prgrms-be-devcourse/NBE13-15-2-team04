@@ -1,6 +1,7 @@
 package com.team04.playlist.like.controller;
 
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -95,6 +96,16 @@ class LikeControllerTest {
                 .andExpect(content().string(""));
 
         verify(likeService).unlike(1L, 10L);
+    }
+
+    @Test
+    @DisplayName("좋아요 취소: 삭제된 플레이리스트 → 404 PLAYLIST_NOT_FOUND")
+    void unlikeDeleted() throws Exception {
+        willThrow(new BusinessException(ErrorCode.PLAYLIST_NOT_FOUND)).given(likeService).unlike(1L, 10L);
+
+        mockMvc.perform(delete("/api/v1/playlists/10/like").with(loginUser(1L)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("PLAYLIST_NOT_FOUND"));
     }
 
     private static RequestPostProcessor loginUser(Long userId) {
