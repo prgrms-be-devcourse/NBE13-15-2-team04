@@ -2,7 +2,9 @@ package com.team04.playlist.global.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
 
+import com.team04.playlist.like.service.RankingService;
 import java.nio.ByteBuffer;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -10,6 +12,9 @@ import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.redis.cache.RedisCacheConfiguration;
+import org.springframework.data.redis.cache.RedisCacheManager;
+import org.springframework.data.redis.cache.RedisCacheManager.RedisCacheManagerBuilder;
+import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.serializer.RedisSerializationContext.SerializationPair;
 import org.springframework.data.redis.serializer.SerializationException;
 
@@ -119,6 +124,20 @@ class RedisConfigTest {
     void ttlAndNullPolicy() {
         assertThat(config.getTtlFunction().getTimeToLive(null, null)).isEqualTo(RedisConfig.DEFAULT_TTL);
         assertThat(config.getAllowCacheNullValues()).isFalse();
+    }
+
+    @Test
+    @DisplayName("랭킹 캐시만 TTL 30초이고, 직렬화·null 정책은 기본 설정을 그대로 쓴다")
+    void rankingTtl() {
+        RedisCacheManagerBuilder builder = RedisCacheManager.builder(mock(RedisConnectionFactory.class));
+        new RedisConfig().cacheTtlCustomizer(config).customize(builder);
+
+        RedisCacheConfiguration ranking = builder.getCacheConfigurationFor(RankingService.CACHE_NAME).orElseThrow();
+        assertThat(ranking.getTtlFunction().getTimeToLive(null, null)).isEqualTo(RedisConfig.RANKING_TTL);
+        assertThat(ranking.getAllowCacheNullValues()).isFalse();
+        assertThat(ranking.getValueSerializationPair()).isSameAs(config.getValueSerializationPair());
+        // 이름을 따로 정하지 않은 캐시는 기본 TTL(10분)을 쓴다.
+        assertThat(builder.getCacheConfigurationFor("other")).isEmpty();
     }
 
     private Object roundTrip(Object value) {
