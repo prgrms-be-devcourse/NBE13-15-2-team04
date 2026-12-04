@@ -3,6 +3,7 @@ import { Link, NavLink, useNavigate } from 'react-router-dom'
 import { playlistsApi } from '../api/endpoints.ts'
 import { useAuth } from '../auth/auth-context.ts'
 import { initial } from '../lib/format.ts'
+import HeaderSearch from './HeaderSearch.tsx'
 import Icon from './Icon.tsx'
 import NicknameModal from './NicknameModal.tsx'
 import PlaylistFormModal from './PlaylistFormModal.tsx'
@@ -44,6 +45,8 @@ export default function Header() {
           랭킹 Top 100
         </NavLink>
       </nav>
+
+      <HeaderSearch />
 
       {ready && user && (
         <>
