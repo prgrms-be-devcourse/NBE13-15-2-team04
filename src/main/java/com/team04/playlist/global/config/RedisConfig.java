@@ -1,5 +1,7 @@
 package com.team04.playlist.global.config;
 
+import com.team04.playlist.like.service.RankingService;
+import org.springframework.boot.cache.autoconfigure.RedisCacheManagerBuilderCustomizer;
 import org.springframework.cache.annotation.EnableCaching;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -23,6 +25,8 @@ import java.time.Duration;
 public class RedisConfig {
 
     static final Duration DEFAULT_TTL = Duration.ofMinutes(10);
+    // 좋아요 랭킹은 바뀌는 모습이 보이도록 짧게 둔다. 좋아요가 몇 번 눌리든 DB 계산은 30초에 최대 한 번이다.
+    static final Duration RANKING_TTL = Duration.ofSeconds(30);
 
     @Bean
     public RedisCacheConfiguration redisCacheConfiguration() {
@@ -31,6 +35,13 @@ public class RedisConfig {
                 // null 결과는 캐시하지 않는다.
                 .disableCachingNullValues()
                 .serializeValuesWith(SerializationPair.fromSerializer(cacheValueSerializer()));
+    }
+
+    // 캐시 이름별로 TTL을 따로 정한다. 여기 없는 캐시는 위 기본 설정(DEFAULT_TTL)을 쓴다.
+    @Bean
+    public RedisCacheManagerBuilderCustomizer cacheTtlCustomizer(RedisCacheConfiguration redisCacheConfiguration) {
+        return builder -> builder
+                .withCacheConfiguration(RankingService.CACHE_NAME, redisCacheConfiguration.entryTtl(RANKING_TTL));
     }
 
     // JSON에 클래스 정보(@class)를 함께 저장해 꺼낼 때 원래 타입으로 복원한다.

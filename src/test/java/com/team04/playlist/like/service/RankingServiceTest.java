@@ -30,17 +30,17 @@ class RankingServiceTest {
     private RankingService rankingService;
 
     @Test
-    @DisplayName("Top 100 목록을 순서 그대로 랭킹 항목(id, 제목, 닉네임)으로 바꿔 감싼다")
+    @DisplayName("Top 100 목록을 순서 그대로 랭킹 항목(id, 제목, 닉네임, 좋아요 수)으로 바꿔 감싼다")
     void top100() {
         given(playlistService.getTop100LikedPublicPlaylists()).willReturn(List.of(
-                summary(10L, "1위", "user1"),
-                summary(11L, "2위", "user2")));
+                summary(10L, "1위", "user1", 42),
+                summary(11L, "2위", "user2", 7)));
 
         RankingResponse response = rankingService.getTop100();
 
         assertThat(response.items()).containsExactly(
-                RankingPlaylistResponse.of(10L, "1위", "user1"),
-                RankingPlaylistResponse.of(11L, "2위", "user2"));
+                RankingPlaylistResponse.of(10L, "1위", "user1", 42),
+                RankingPlaylistResponse.of(11L, "2위", "user2", 7));
     }
 
     @Test
@@ -59,8 +59,8 @@ class RankingServiceTest {
     @DisplayName("캐시 왕복: getTop100 결과(toList() 불변 목록 포함)를 Redis 에 저장했다 꺼내도 같은 RankingResponse 로 복원된다")
     void cacheRoundTrip() {
         given(playlistService.getTop100LikedPublicPlaylists()).willReturn(List.of(
-                summary(10L, "1위", "user1"),
-                summary(11L, "2위", "user2")));
+                summary(10L, "1위", "user1", 42),
+                summary(11L, "2위", "user2", 7)));
         RankingResponse original = rankingService.getTop100();
 
         Object restored = redisRoundTrip(original);
@@ -85,7 +85,7 @@ class RankingServiceTest {
     @DisplayName("캐시 왕복: 제목·닉네임의 한글·이모지·따옴표가 깨지지 않는다")
     void cacheRoundTripSpecialCharacters() {
         given(playlistService.getTop100LikedPublicPlaylists()).willReturn(List.of(
-                summary(10L, "새벽 감성 🎧 \"Lo-fi\" \\ 모음", "닉네임😀")));
+                summary(10L, "새벽 감성 🎧 \"Lo-fi\" \\ 모음", "닉네임😀", 3)));
         RankingResponse original = rankingService.getTop100();
 
         assertThat(redisRoundTrip(original)).isEqualTo(original);
@@ -95,7 +95,7 @@ class RankingServiceTest {
     @DisplayName("캐시 왕복: Top 100 꽉 찬 목록도 순서 그대로 복원된다")
     void cacheRoundTripFull() {
         given(playlistService.getTop100LikedPublicPlaylists()).willReturn(IntStream.rangeClosed(1, 100)
-                .mapToObj(rank -> summary((long) rank, rank + "위", "user" + rank))
+                .mapToObj(rank -> summary((long) rank, rank + "위", "user" + rank, 101 - rank))
                 .toList());
         RankingResponse original = rankingService.getTop100();
 
@@ -111,7 +111,7 @@ class RankingServiceTest {
         return redisValues.read(ByteBuffer.wrap(bytes));
     }
 
-    private static PlaylistSummaryResponse summary(Long id, String title, String nickname) {
-        return new PlaylistSummaryResponse(id, 1L, nickname, title, true, 0, LocalDateTime.now());
+    private static PlaylistSummaryResponse summary(Long id, String title, String nickname, int likeCount) {
+        return new PlaylistSummaryResponse(id, 1L, nickname, title, true, likeCount, LocalDateTime.now());
     }
 }

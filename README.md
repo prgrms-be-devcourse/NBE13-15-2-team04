@@ -52,7 +52,7 @@
 
 ## ERD
 
-테이블 정의는 [`src/main/resources/sql/schema.sql`](src/main/resources/sql/schema.sql)에 있습니다.
+테이블 정의는 Flyway 마이그레이션 [`src/main/resources/db/migration`](src/main/resources/db/migration)에 있습니다. (`V1__init.sql` 이 초기 스키마)
 
 ```mermaid
 erDiagram
@@ -185,14 +185,21 @@ erDiagram
 
 ## 로컬 개발 환경 설정
 
-### 1. 데이터베이스 초기화 (MySQL)
+### 1. 데이터베이스 준비 (MySQL)
 
-1. MySQL에 프로젝트용 데이터베이스를 생성합니다. (문자셋은 `utf8mb4` 권장)
-2. 생성한 데이터베이스에서 [`src/main/resources/sql/schema.sql`](src/main/resources/sql/schema.sql)을 실행해 테이블을 만듭니다.
-   ```bash
-   mysql -u <사용자명> -p <데이터베이스명> < src/main/resources/sql/schema.sql
-   ```
-   IntelliJ Database 탭이나 MySQL Workbench에서 파일을 열어 실행해도 됩니다.
+1. MySQL에 프로젝트용 **빈** 데이터베이스를 생성합니다. (문자셋은 `utf8mb4` 권장)
+2. 서버를 실행하면 Flyway가 [`src/main/resources/db/migration`](src/main/resources/db/migration)의 마이그레이션을 순서대로 적용해 테이블을 만듭니다. SQL을 직접 실행할 필요가 없습니다.
+   - 적용 이력은 `flyway_schema_history` 테이블에 남고, 다음 실행부터는 새로 추가된 파일만 적용됩니다.
+   - 시작할 때 엔티티와 DB 컬럼이 맞는지 검사(`ddl-auto: validate`)해서, 어긋나면 서버가 뜨지 않습니다.
+
+> **Flyway 도입 전에 `schema.sql`로 테이블을 만든 DB**는 이력 테이블이 없어 `Found non-empty schema(s) ... without schema history table` 오류로 시작되지 않습니다. 데이터베이스를 비운 뒤(`DROP DATABASE` → `CREATE DATABASE`) 다시 실행해 주세요.
+
+#### 스키마를 바꿀 때 (팀 규칙)
+
+- 이미 머지된 마이그레이션 파일은 **절대 수정하지 않습니다.** 수정하면 체크섬이 달라져 모든 팀원의 서버가 시작되지 않습니다.
+- 변경은 새 파일로 추가합니다: `V{다음 번호}__{설명}.sql` (예: `V2__add_playlist_cover_url.sql`, 밑줄 두 개)
+- 다른 브랜치와 번호가 겹치지 않는지 머지 전에 확인합니다. 겹치면 나중에 머지하는 쪽이 번호를 올립니다.
+- 테스트(H2)도 같은 마이그레이션으로 테이블을 만들므로, H2와 MySQL에서 모두 동작하는 SQL로 작성합니다.
 
 ### 2. Redis 실행
 

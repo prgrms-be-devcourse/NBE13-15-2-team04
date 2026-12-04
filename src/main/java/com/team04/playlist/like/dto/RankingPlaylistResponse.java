@@ -13,11 +13,14 @@ public record RankingPlaylistResponse(
         String title,
 
         @Schema(description = "만든 사람 닉네임", example = "user1")
-        String ownerNickname
+        String ownerNickname,
+
+        @Schema(description = "좋아요 수 (랭킹 캐시 시점 기준, 최대 30초 늦을 수 있음)", example = "42")
+        int likeCount
 ) {
 
     //값은 플레이리스트 도메인에서 받아 오므로 엔티티 대신 값으로 받는다 (매개변수 여러 개 → of)
-    public static RankingPlaylistResponse of(Long playlistId, String title, String ownerNickname) {
-        return new RankingPlaylistResponse(playlistId, title, ownerNickname);
+    public static RankingPlaylistResponse of(Long playlistId, String title, String ownerNickname, int likeCount) {
+        return new RankingPlaylistResponse(playlistId, title, ownerNickname, likeCount);
     }
 }

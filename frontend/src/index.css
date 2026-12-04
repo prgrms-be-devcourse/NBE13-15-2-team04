@@ -230,8 +230,10 @@ textarea.input { height: auto; padding: 10px 12px; resize: none; font-size: 14px
 .podium-rank.first { color: var(--accent); }
 .podium-title { font-size: 17px; font-weight: 800; }
 .rank-list { min-width: 420px; }
-.rank-row { display: grid; grid-template-columns: 40px 40px minmax(0, 5fr) minmax(0, 2fr); gap: 16px; align-items: center; height: 56px; padding: 0 16px; border-radius: 4px; }
+.rank-row { display: grid; grid-template-columns: 40px 40px minmax(0, 5fr) minmax(0, 2fr) 72px; gap: 16px; align-items: center; height: 56px; padding: 0 16px; border-radius: 4px; }
 .rank-row:hover { background: var(--hover); }
+.rank-likes { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; color: var(--sub); font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.podium-card .rank-likes { justify-content: flex-start; }
 .rank-no { text-align: right; font-size: 16px; font-weight: 700; color: var(--sub); }
 
 /* ───── 곡 추가 ───── */
@@ -240,6 +242,7 @@ textarea.input { height: auto; padding: 10px 12px; resize: none; font-size: 14px
 .search-form { display: flex; flex-wrap: wrap; gap: 8px; max-width: 680px; }
 .search-box { position: relative; flex: 1 1 280px; color: var(--sub); }
 .search-box svg { position: absolute; left: 16px; top: 14px; }
+.header-search { flex: 1 1 220px; max-width: 360px; }
 .result-row { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 4px 12px; border-radius: 4px; }
 .result-row:hover { background: var(--hover); }
 .result-row.current .track-title { color: var(--accent); }

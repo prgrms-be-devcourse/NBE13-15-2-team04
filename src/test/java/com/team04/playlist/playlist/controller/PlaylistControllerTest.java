@@ -171,17 +171,40 @@ class PlaylistControllerTest {
     }
 
     @Test
+    @DisplayName("목록: q가 있으면 제목 검색, 없거나 공백이면 전체 목록")
+    void searchByTitle() throws Exception {
+        PageResponse<PlaylistSummaryResponse> page = new PageResponse<>(List.of(), 0, 20, 0, false);
+        given(playlistService.searchPublicPlaylists("출근", PlaylistSort.LATEST, 0, 20)).willReturn(page);
+        given(playlistService.getPublicPlaylists(PlaylistSort.LATEST, 0, 20)).willReturn(page);
+
+        mockMvc.perform(get("/api/v1/playlists").param("q", "출근")).andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/playlists").param("q", "  ")).andExpect(status().isOk());
+
+        verify(playlistService).searchPublicPlaylists("출근", PlaylistSort.LATEST, 0, 20);
+        verify(playlistService).getPublicPlaylists(PlaylistSort.LATEST, 0, 20);
+    }
+
+    @Test
+    @DisplayName("목록: 검색어 30자 초과 → 400 INVALID_INPUT")
+    void searchKeywordTooLong() throws Exception {
+        mockMvc.perform(get("/api/v1/playlists").param("q", "가".repeat(31)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+    }
+
+    @Test
     @DisplayName("랭킹: 비로그인 200, items 순서대로 응답 (/{playlistId} 와 겹치지 않음)")
     void getRanking() throws Exception {
         given(rankingService.getTop100()).willReturn(RankingResponse.from(List.of(
-                RankingPlaylistResponse.of(10L, "1위", "user1"),
-                RankingPlaylistResponse.of(11L, "2위", "user2"))));
+                RankingPlaylistResponse.of(10L, "1위", "user1", 42),
+                RankingPlaylistResponse.of(11L, "2위", "user2", 7))));
 
         mockMvc.perform(get("/api/v1/playlists/ranking"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items.length()").value(2))
                 .andExpect(jsonPath("$.items[0].playlistId").value(10))
                 .andExpect(jsonPath("$.items[0].title").value("1위"))
+                .andExpect(jsonPath("$.items[0].likeCount").value(42))
                 .andExpect(jsonPath("$.items[1].ownerNickname").value("user2"));
     }
 

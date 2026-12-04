@@ -19,12 +19,15 @@ public class RankingService {
     private final PlaylistService playlistService;
 
     //좋아요 Top 100 (공개·삭제 안 된 것만, 좋아요 많은 순 → 최신 순 → id 순)
-    //Redis 에 10분(RedisConfig 기본 TTL) 저장. 그 사이 요청은 DB 를 거치지 않는다
+    //Redis 에 30초(RedisConfig 의 랭킹 TTL) 저장. 그 사이 요청은 DB 를 거치지 않는다
     @Cacheable(cacheNames = CACHE_NAME, key = CACHE_KEY)
     public RankingResponse getTop100() {
         List<RankingPlaylistResponse> items = playlistService.getTop100LikedPublicPlaylists().stream()
                 .map(playlist -> RankingPlaylistResponse.of(
-                        playlist.playlistId(), playlist.title(), playlist.ownerNickname()))
+                        playlist.playlistId(),
+                        playlist.title(),
+                        playlist.ownerNickname(),
+                        playlist.likeCount()))
                 .toList();
         return RankingResponse.from(items);
     }
