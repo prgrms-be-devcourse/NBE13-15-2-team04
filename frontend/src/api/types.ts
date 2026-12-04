@@ -70,6 +70,8 @@ export interface RankingPlaylist {
   playlistId: number
   title: string
   ownerNickname: string
+  // 랭킹 캐시 시점 기준 (최대 30초 늦을 수 있음)
+  likeCount: number
 }
 
 // RankingResponse

@@ -26,17 +26,17 @@ class RankingServiceTest {
     private RankingService rankingService;
 
     @Test
-    @DisplayName("Top 100 목록을 순서 그대로 랭킹 항목(id, 제목, 닉네임)으로 바꿔 감싼다")
+    @DisplayName("Top 100 목록을 순서 그대로 랭킹 항목(id, 제목, 닉네임, 좋아요 수)으로 바꿔 감싼다")
     void top100() {
         given(playlistService.getTop100LikedPublicPlaylists()).willReturn(List.of(
-                summary(10L, "1위", "user1"),
-                summary(11L, "2위", "user2")));
+                summary(10L, "1위", "user1", 42),
+                summary(11L, "2위", "user2", 7)));
 
         RankingResponse response = rankingService.getTop100();
 
         assertThat(response.items()).containsExactly(
-                RankingPlaylistResponse.of(10L, "1위", "user1"),
-                RankingPlaylistResponse.of(11L, "2위", "user2"));
+                RankingPlaylistResponse.of(10L, "1위", "user1", 42),
+                RankingPlaylistResponse.of(11L, "2위", "user2", 7));
     }
 
     @Test
@@ -47,7 +47,7 @@ class RankingServiceTest {
         assertThat(rankingService.getTop100().items()).isEmpty();
     }
 
-    private static PlaylistSummaryResponse summary(Long id, String title, String nickname) {
-        return new PlaylistSummaryResponse(id, 1L, nickname, title, true, 0, LocalDateTime.now());
+    private static PlaylistSummaryResponse summary(Long id, String title, String nickname, int likeCount) {
+        return new PlaylistSummaryResponse(id, 1L, nickname, title, true, likeCount, LocalDateTime.now());
     }
 }
