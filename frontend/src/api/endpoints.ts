@@ -30,8 +30,12 @@ export const usersApi = {
 }
 
 export const playlistsApi = {
-  list: (sort: PlaylistSort, p = 0, size = 20) =>
-    api.get<PageResponse<PlaylistSummary>>(`/api/v1/playlists?sort=${sort}&${page(p, size)}`, PUBLIC),
+  // q 가 있으면 제목에 그 글자가 들어간 공개 플레이리스트만 (대소문자 무시, 30자 이하). 없으면 전체 공개 목록
+  list: (sort: PlaylistSort, p = 0, size = 20, q = '') => {
+    const keyword = q.trim()
+    const search = keyword ? `&q=${encodeURIComponent(keyword)}` : ''
+    return api.get<PageResponse<PlaylistSummary>>(`/api/v1/playlists?sort=${sort}&${page(p, size)}${search}`, PUBLIC)
+  },
   ranking: () => api.get<RankingResponse>('/api/v1/playlists/ranking', PUBLIC),
   // 비공개 플레이리스트와 내 역할(myRole)·좋아요 여부 때문에 로그인돼 있으면 토큰을 붙인다.
   detail: (id: number) => api.get<PlaylistDetail>(`/api/v1/playlists/${id}`),

@@ -4,6 +4,7 @@ import Sidebar from './components/Sidebar.tsx'
 import PlayerBar from './player/PlayerBar.tsx'
 import HomePage from './pages/HomePage.tsx'
 import RankingPage from './pages/RankingPage.tsx'
+import SearchPage from './pages/SearchPage.tsx'
 import PlaylistDetailPage from './pages/PlaylistDetailPage.tsx'
 import AddTracksPage from './pages/AddTracksPage.tsx'
 import LibraryPage from './pages/LibraryPage.tsx'
@@ -23,6 +24,7 @@ export default function App() {
           <Routes>
             <Route path="/" element={<HomePage />} />
             <Route path="/ranking" element={<RankingPage />} />
+            <Route path="/search" element={<SearchPage />} />
             <Route path="/playlists/:playlistId" element={<PlaylistDetailPage />} />
             <Route path="/playlists/:playlistId/tracks/new" element={<AddTracksPage />} />
             <Route path="/library" element={<LibraryPage />} />
