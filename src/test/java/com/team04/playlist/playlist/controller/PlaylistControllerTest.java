@@ -196,14 +196,15 @@ class PlaylistControllerTest {
     @DisplayName("랭킹: 비로그인 200, items 순서대로 응답 (/{playlistId} 와 겹치지 않음)")
     void getRanking() throws Exception {
         given(rankingService.getTop100()).willReturn(RankingResponse.from(List.of(
-                RankingPlaylistResponse.of(10L, "1위", "user1"),
-                RankingPlaylistResponse.of(11L, "2위", "user2"))));
+                RankingPlaylistResponse.of(10L, "1위", "user1", 42),
+                RankingPlaylistResponse.of(11L, "2위", "user2", 7))));
 
         mockMvc.perform(get("/api/v1/playlists/ranking"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items.length()").value(2))
                 .andExpect(jsonPath("$.items[0].playlistId").value(10))
                 .andExpect(jsonPath("$.items[0].title").value("1위"))
+                .andExpect(jsonPath("$.items[0].likeCount").value(42))
                 .andExpect(jsonPath("$.items[1].ownerNickname").value("user2"));
     }
 
