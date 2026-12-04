@@ -207,8 +207,7 @@ class PlaylistServiceTest {
     @DisplayName("상세: 비로그인이면 VIEWER, 좋아요 false, 곡 목록 포함")
     void getDetailWithoutLogin() {
         Playlist playlist = newPlaylist(true);
-        given(accessChecker.getViewable(PLAYLIST_ID, null)).willReturn(playlist);
-        given(accessChecker.resolveRole(playlist, null)).willReturn(PlaylistRole.VIEWER);
+        given(accessChecker.getViewableWithRole(PLAYLIST_ID, null)).willReturn(new ViewablePlaylist(playlist, PlaylistRole.VIEWER));
         given(trackService.getPlaylistTracks(PLAYLIST_ID)).willReturn(List.of(
                 new PlaylistTrackResponse(5L, 1, 990001L, "곡 제목", "가수", "앨범", null, null, 180000, 1L, null)));
 
@@ -225,8 +224,7 @@ class PlaylistServiceTest {
     @DisplayName("상세: Owner가 좋아요한 상태면 myRole OWNER, liked true")
     void getDetailByOwner() {
         Playlist playlist = newPlaylist(false);
-        given(accessChecker.getViewable(PLAYLIST_ID, OWNER_ID)).willReturn(playlist);
-        given(accessChecker.resolveRole(playlist, OWNER_ID)).willReturn(PlaylistRole.OWNER);
+        given(accessChecker.getViewableWithRole(PLAYLIST_ID, OWNER_ID)).willReturn(new ViewablePlaylist(playlist, PlaylistRole.OWNER));
         given(likeService.isLiked(OWNER_ID, PLAYLIST_ID)).willReturn(true);
         given(trackService.getPlaylistTracks(PLAYLIST_ID)).willReturn(List.of());
 
@@ -240,7 +238,7 @@ class PlaylistServiceTest {
     @Test
     @DisplayName("상세: 볼 수 없는 비공개 → 검사기 예외 그대로, 좋아요·곡 조회 안 함")
     void getDetailOfPrivatePlaylist() {
-        given(accessChecker.getViewable(PLAYLIST_ID, 3L)).willThrow(new BusinessException(ErrorCode.PRIVATE_PLAYLIST));
+        given(accessChecker.getViewableWithRole(PLAYLIST_ID, 3L)).willThrow(new BusinessException(ErrorCode.PRIVATE_PLAYLIST));
 
         assertThatThrownBy(() -> playlistService.getDetail(PLAYLIST_ID, 3L))
                 .isInstanceOf(BusinessException.class)

@@ -18,6 +18,8 @@ import org.springframework.data.repository.query.Param;
 public interface PlaylistRepository extends JpaRepository<Playlist, Long> {
 
     // 삭제되지 않은 플레이리스트만 찾음. 삭제된 것은 없는것으로 취급
+    // 응답에 주인 닉네임을 거의 항상 쓰므로 주인(users)을 조인해서 한 번에 가져온다 (닉네임 조회 쿼리가 따로 나가지 않게)
+    @EntityGraph(attributePaths = "owner")
     Optional<Playlist> findByIdAndDeletedAtIsNull(Long id);
 
     // 위와 같지만 행을 잠근다 (SELECT ... FOR UPDATE). 트랜잭션이 끝날 때까지 같은 플레이리스트의 다른 잠금 요청은 대기

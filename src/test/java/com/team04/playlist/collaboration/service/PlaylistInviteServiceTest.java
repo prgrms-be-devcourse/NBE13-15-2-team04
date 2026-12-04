@@ -88,7 +88,7 @@ class PlaylistInviteServiceTest {
     @Test
     @DisplayName("링크 생성: OWNER가 아니면 검사기 예외 그대로, 저장 안 함")
     void createInviteByNotOwner() {
-        given(accessChecker.getOwned(PLAYLIST_ID, GUEST_ID)).willThrow(new BusinessException(ErrorCode.NOT_PLAYLIST_OWNER));
+        given(accessChecker.getOwnedWithLock(PLAYLIST_ID, GUEST_ID)).willThrow(new BusinessException(ErrorCode.NOT_PLAYLIST_OWNER));
 
         assertError(() -> inviteService.createInvite(PLAYLIST_ID, GUEST_ID), ErrorCode.NOT_PLAYLIST_OWNER);
         verify(inviteRepository, never()).save(any());

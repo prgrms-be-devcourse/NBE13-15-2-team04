@@ -39,7 +39,9 @@ public class PlaylistInviteService {
     // 초대 링크 생성. 이미 있으면 새 토큰으로 재발급해서 이전 링크는 사용불가
     @Transactional
     public InviteResponse createInvite(Long playlistId, Long userId) {
-        accessChecker.getOwned(playlistId, userId);
+        // 플레이리스트 행을 잠가서, 같은 플레이리스트의 링크 생성이 동시에 와도 하나씩 처리한다
+        // (안 잠그면 둘 다 "링크 없음"을 보고 저장하다 uk_invite_playlist에 걸려 500)
+        accessChecker.getOwnedWithLock(playlistId, userId);
         String token = tokenGenerator.generate();
         LocalDateTime expiresAt = LocalDateTime.now().plus(INVITE_VALID_DURATION);
 
