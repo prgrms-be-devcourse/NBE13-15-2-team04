@@ -12,7 +12,6 @@ import com.team04.playlist.playlist.dto.PlaylistSort;
 import com.team04.playlist.playlist.dto.PlaylistSummaryResponse;
 import com.team04.playlist.playlist.dto.PlaylistUpdateRequest;
 import com.team04.playlist.playlist.entity.Playlist;
-import com.team04.playlist.playlist.entity.PlaylistRole;
 import com.team04.playlist.playlist.repository.PlaylistRepository;
 import com.team04.playlist.track.dto.PlaylistTrackResponse;
 import com.team04.playlist.track.service.TrackService;
@@ -112,11 +111,10 @@ public class PlaylistService {
 
     // 상세 조회: 볼 수 있으면(공개는 누구나, 비공개는 Owner·Collaborator) 기본 정보 + 내 역할 + 좋아요 여부 + 곡 목록
     public PlaylistDetailResponse getDetail(Long playlistId, Long userId) {
-        Playlist playlist = accessChecker.getViewable(playlistId, userId);
-        PlaylistRole myRole = accessChecker.resolveRole(playlist, userId);
+        ViewablePlaylist viewable = accessChecker.getViewableWithRole(playlistId, userId);
         boolean liked = likeService.isLiked(userId, playlistId);
         List<PlaylistTrackResponse> tracks = trackService.getPlaylistTracks(playlistId);
-        return PlaylistDetailResponse.of(playlist, myRole, liked, tracks);
+        return PlaylistDetailResponse.of(viewable.playlist(), viewable.role(), liked, tracks);
     }
 
     // 내가 만든 목록. 비공개 포함, 삭제된 것 제외, id 순
