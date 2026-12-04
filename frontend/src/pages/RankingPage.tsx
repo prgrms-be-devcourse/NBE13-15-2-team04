@@ -16,7 +16,7 @@ export default function RankingPage() {
       <section className="hero" style={{ ['--hero' as string]: '#6B4E1F' }}>
         <span className="small strong">로그인하지 않아도 볼 수 있어요</span>
         <h1 className="hero-title">좋아요 Top 100</h1>
-        <p className="hero-desc">가장 좋아요를 많이 받은 플레이리스트들 이에요.</p>
+        <p className="hero-desc">가장 좋아요를 많이 받은 플레이리스트들이에요.</p>
       </section>
 
       <div className="page stack gap-24">
