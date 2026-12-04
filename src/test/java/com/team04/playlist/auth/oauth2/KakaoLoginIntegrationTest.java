@@ -24,7 +24,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 카카오 로그인 성공 이후 흐름을 실제 빈과 DB(H2, schema.sql)로 검증한다.
+ * 카카오 로그인 성공 이후 흐름을 실제 빈과 DB(H2, Flyway 마이그레이션)로 검증한다.
  * 카카오 서버와의 통신(토큰 교환, 사용자 정보 조회)만 생략하고,
  * 그 결과인 인증 객체를 직접 만들어 성공 핸들러를 호출한다.
  * 테스트마다 트랜잭션을 롤백해 서로 영향을 주지 않는다.
