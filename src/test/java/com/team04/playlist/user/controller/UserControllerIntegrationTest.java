@@ -28,7 +28,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * /api/v1/users/me 하위 API를 JWT 인증, 요청 검증, DB(H2, schema.sql)까지 포함해 검증한다.
+ * /api/v1/users/me 하위 API를 JWT 인증, 요청 검증, DB(H2, Flyway 마이그레이션)까지 포함해 검증한다.
  * 테스트마다 트랜잭션을 롤백해 서로 영향을 주지 않는다.
  */
 @SpringBootTest
