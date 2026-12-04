@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { errorMessage } from '../api/client.ts'
 import { playlistsApi } from '../api/endpoints.ts'
 import Cover from '../components/Cover.tsx'
+import Icon from '../components/Icon.tsx'
 import { useAsync } from '../lib/useAsync.ts'
 
 // 좋아요 Top 100 (GET /api/v1/playlists/ranking). 로그인하지 않아도 볼 수 있다.
@@ -33,6 +34,7 @@ export default function RankingPage() {
                 <span className="stack gap-4 min0">
                   <span className="ellipsis podium-title">{p.title}</span>
                   <span className="sub small">{p.ownerNickname}</span>
+                  <LikeCount count={p.likeCount} />
                 </span>
               </Link>
             ))}
@@ -48,7 +50,8 @@ export default function RankingPage() {
                     <span className="rank-no">{i + 4}</span>
                     <Cover id={p.playlistId} size={40} radius={4} />
                     <span className="ellipsis strong">{p.title}</span>
-                    <span className="sub">{p.ownerNickname}</span>
+                    <span className="sub ellipsis">{p.ownerNickname}</span>
+                    <LikeCount count={p.likeCount} />
                   </Link>
                 </li>
               ))}
@@ -57,5 +60,14 @@ export default function RankingPage() {
         )}
       </div>
     </div>
+  )
+}
+
+function LikeCount({ count }: { count: number }) {
+  return (
+    <span className="rank-likes" aria-label={`좋아요 ${count.toLocaleString()}개`}>
+      <Icon name="heart" size={14} filled />
+      {count.toLocaleString()}
+    </span>
   )
 }

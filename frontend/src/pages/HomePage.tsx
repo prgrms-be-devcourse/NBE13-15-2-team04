@@ -67,7 +67,14 @@ function TopPreview() {
       </div>
       <div className="card-grid">
         {items.map((p, i) => (
-          <PlaylistCard key={p.playlistId} playlistId={p.playlistId} title={p.title} ownerNickname={p.ownerNickname} badge={String(i + 1)} />
+          <PlaylistCard
+            key={p.playlistId}
+            playlistId={p.playlistId}
+            title={p.title}
+            ownerNickname={p.ownerNickname}
+            likeCount={p.likeCount}
+            badge={String(i + 1)}
+          />
         ))}
       </div>
     </section>
