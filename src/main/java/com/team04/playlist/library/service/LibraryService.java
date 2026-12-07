@@ -32,13 +32,12 @@ public class LibraryService {
     //담긴 플레이리스트 정보·거르기·페이징 (PlaylistService 는 보관함을 참조하지 않아 순환참조 없음)
     private final PlaylistService playlistService;
 
-    //최초 로그인 시 기본 보관함 1개 생성
+    //최초 로그인 시 기본 보관함 1개 생성. 이미 있으면 아무 일도 하지 않는다(멱등, 동시 요청에도 안전)
+    //주의: users 에 저장된 userId 로만 호출할 것.
+    //INSERT IGNORE 는 MySQL 에서 FK 위반도 무시해 잘못된 id 를 넘겨도 예외 없이 0행으로 끝난다(H2 테스트로는 안 잡힘).
     @Transactional
     public void createDefaultLibrary(Long userId) {
-        if (libraryRepository.existsByUserIdAndIsDefaultTrue(userId)) {
-            return;
-        }
-        libraryRepository.save(Library.createDefault(userId));
+        libraryRepository.insertDefaultIgnore(userId, Library.DEFAULT_NAME);
     }
 
     //내 보관함 목록. 만든 순서(id 오름차순)로 정렬

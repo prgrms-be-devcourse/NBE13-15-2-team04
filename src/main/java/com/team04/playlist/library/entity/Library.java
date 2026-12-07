@@ -23,7 +23,8 @@ import java.time.LocalDateTime;
 )
 public class Library{
 
-    private static final String DEFAULT_NAME = "기본 보관함";
+    //기본 보관함 이름. Repository 의 INSERT IGNORE 쿼리도 이 값을 쓴다
+    public static final String DEFAULT_NAME = "기본 보관함";
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

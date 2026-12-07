@@ -53,10 +53,12 @@ public class LikeController {
     @Operation(
             summary = "좋아요 취소",
             description = "로그인 필요. 좋아요하지 않은 상태에서 요청해도 204로 응답합니다(멱등). "
-                    + "비공개로 바뀌었거나 삭제된 플레이리스트도 취소할 수 있습니다.")
+                    + "비공개로 바뀐 플레이리스트도 취소할 수 있습니다. 삭제된 플레이리스트는 404입니다.")
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "좋아요 취소 완료"),
             @ApiResponse(responseCode = "401", description = "UNAUTHORIZED, TOKEN_EXPIRED, INVALID_TOKEN",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "404", description = "PLAYLIST_NOT_FOUND",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     @DeleteMapping
