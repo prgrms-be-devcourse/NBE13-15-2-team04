@@ -24,14 +24,17 @@ public class PlaylistAccessChecker {
     // 조회, 비공개+비로그인 -> 401
     public Playlist getViewable(Long playlistId, Long userId) {
         Playlist playlist = findActive(playlistId);
+        checkViewable(playlist, userId);
+        return playlist;
+    }
 
-        if (playlist.isPublic()) {
-            return playlist;
-        }
-        if (userId == null) {
-            throw new BusinessException(ErrorCode.UNAUTHORIZED);
-        }
-        checkPrivateAccess(playlist, resolveRole(playlist, userId));
+    // 조회 권한 + 플레이리스트 행 비관적 락 (좋아요 등록용)
+    // 좋아요 INSERT 의 FK 검사(S 락)와 like_count UPDATE(X 락)가 엇갈려 생기는 데드락을 막기 위해 X 락을 먼저 잡는다
+    // 잠금은 호출한 쪽 트랜잭션이 끝날 때 풀리므로, 트랜잭션 밖에서 부르면 바로 예외가 나도록 MANDATORY
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Playlist getViewableWithLock(Long playlistId, Long userId) {
+        Playlist playlist = findActiveForUpdate(playlistId);
+        checkViewable(playlist, userId);
         return playlist;
     }
 
@@ -82,6 +85,13 @@ public class PlaylistAccessChecker {
         return findActive(playlistId);
     }
 
+    // 권한 검사 없이 존재 유무만 + 행 비관적 락 (좋아요 취소용). 없거나 삭제됨 -> 404
+    // 비공개로 바뀐 플레이리스트도 취소는 가능해야 하므로 공개 여부는 보지 않는다
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Playlist getActiveWithLock(Long playlistId) {
+        return findActiveForUpdate(playlistId);
+    }
+
     // return 권한
     public PlaylistRole resolveRole(Playlist playlist, Long userId) {
         if (userId == null) {
@@ -108,6 +118,23 @@ public class PlaylistAccessChecker {
     private Playlist findActive(Long playlistId) {
         return playlistRepository.findByIdAndDeletedAtIsNull(playlistId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.PLAYLIST_NOT_FOUND));
+    }
+
+    // 플리 존재 유무 + 행 잠금 (SELECT ... FOR UPDATE), 없을경우 -> 404
+    private Playlist findActiveForUpdate(Long playlistId) {
+        return playlistRepository.findByIdForUpdate(playlistId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.PLAYLIST_NOT_FOUND));
+    }
+
+    // 조회 가능 여부: 공개면 통과, 비공개면 비로그인 401 / 작업자 아님 403
+    private void checkViewable(Playlist playlist, Long userId) {
+        if (playlist.isPublic()) {
+            return;
+        }
+        if (userId == null) {
+            throw new BusinessException(ErrorCode.UNAUTHORIZED);
+        }
+        checkPrivateAccess(playlist, resolveRole(playlist, userId));
     }
 
     // 비공개인데 작업자 아닐경우 -> 403

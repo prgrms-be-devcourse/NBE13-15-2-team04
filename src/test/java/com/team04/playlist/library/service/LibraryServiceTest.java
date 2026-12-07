@@ -64,26 +64,23 @@ class LibraryServiceTest {
     class CreateDefault {
 
         @Test
-        @DisplayName("기본 보관함이 없으면 1개 저장한다")
+        @DisplayName("기본 보관함 이름으로 INSERT IGNORE 한 번만 요청한다 (확인 후 저장하지 않음)")
         void create() {
-            given(libraryRepository.existsByUserIdAndIsDefaultTrue(USER_ID)).willReturn(false);
-
             libraryService.createDefaultLibrary(USER_ID);
 
-            ArgumentCaptor<Library> captor = ArgumentCaptor.forClass(Library.class);
-            verify(libraryRepository).save(captor.capture());
-            assertThat(captor.getValue().getUserId()).isEqualTo(USER_ID);
-            assertThat(captor.getValue().isDefault()).isTrue();
+            verify(libraryRepository).insertDefaultIgnore(USER_ID, Library.DEFAULT_NAME);
+            verify(libraryRepository, never()).existsByUserIdAndIsDefaultTrue(any());
+            verify(libraryRepository, never()).save(any());
         }
 
         @Test
-        @DisplayName("이미 있으면 저장하지 않는다 (중복 생성 방지)")
+        @DisplayName("이미 있어서 무시돼도(0행) 예외 없이 끝난다 (멱등)")
         void alreadyExists() {
-            given(libraryRepository.existsByUserIdAndIsDefaultTrue(USER_ID)).willReturn(true);
+            given(libraryRepository.insertDefaultIgnore(USER_ID, Library.DEFAULT_NAME)).willReturn(0);
 
             libraryService.createDefaultLibrary(USER_ID);
 
-            verify(libraryRepository, never()).save(any());
+            verify(libraryRepository).insertDefaultIgnore(USER_ID, Library.DEFAULT_NAME);
         }
     }
 

@@ -142,6 +142,56 @@ class PlaylistAccessCheckerTest {
         assertError(() -> checker.getEditableWithLock(PLAYLIST_ID, OWNER_ID), ErrorCode.PLAYLIST_NOT_FOUND);
     }
 
+    // ===== 조회 + 잠금 (getViewableWithLock, 좋아요용) =====
+
+    @Test
+    @DisplayName("조회+잠금: 공개 → 잠금 조회로 가져와 통과, 잠그지 않는 조회는 쓰지 않음")
+    void viewWithLockPublic() {
+        Playlist playlist = givenLockedPlaylist(true);
+
+        assertThat(checker.getViewableWithLock(PLAYLIST_ID, VIEWER_ID)).isSameAs(playlist);
+        verify(playlistRepository, never()).findByIdAndDeletedAtIsNull(any());
+    }
+
+    @Test
+    @DisplayName("조회+잠금: 비공개 + 비로그인 → 401, 비공개 + VIEWER → 403, OWNER·COLLABORATOR → 통과")
+    void viewWithLockPrivate() {
+        Playlist playlist = givenLockedPlaylist(false);
+        givenCollaborator(COLLABORATOR_ID);
+
+        assertError(() -> checker.getViewableWithLock(PLAYLIST_ID, null), ErrorCode.UNAUTHORIZED);
+        assertError(() -> checker.getViewableWithLock(PLAYLIST_ID, VIEWER_ID), ErrorCode.PRIVATE_PLAYLIST);
+        assertThat(checker.getViewableWithLock(PLAYLIST_ID, OWNER_ID)).isSameAs(playlist);
+        assertThat(checker.getViewableWithLock(PLAYLIST_ID, COLLABORATOR_ID)).isSameAs(playlist);
+    }
+
+    @Test
+    @DisplayName("조회+잠금: 없거나 삭제된 플레이리스트 → 404 PLAYLIST_NOT_FOUND")
+    void viewWithLockNotFound() {
+        given(playlistRepository.findByIdForUpdate(PLAYLIST_ID)).willReturn(Optional.empty());
+
+        assertError(() -> checker.getViewableWithLock(PLAYLIST_ID, OWNER_ID), ErrorCode.PLAYLIST_NOT_FOUND);
+    }
+
+    // ===== 존재 + 잠금 (getActiveWithLock, 좋아요 취소용) =====
+
+    @Test
+    @DisplayName("존재+잠금: 비공개여도 권한 검사 없이 잠금 조회로 가져온다")
+    void activeWithLockIgnoresVisibility() {
+        Playlist playlist = givenLockedPlaylist(false);
+
+        assertThat(checker.getActiveWithLock(PLAYLIST_ID)).isSameAs(playlist);
+        verify(collaboratorReaderService, never()).isCollaborator(any(), any());
+    }
+
+    @Test
+    @DisplayName("존재+잠금: 없거나 삭제된 플레이리스트 → 404 PLAYLIST_NOT_FOUND")
+    void activeWithLockNotFound() {
+        given(playlistRepository.findByIdForUpdate(PLAYLIST_ID)).willReturn(Optional.empty());
+
+        assertError(() -> checker.getActiveWithLock(PLAYLIST_ID), ErrorCode.PLAYLIST_NOT_FOUND);
+    }
+
     // ===== OWNER 전용 (getOwned) =====
 
     @Test
