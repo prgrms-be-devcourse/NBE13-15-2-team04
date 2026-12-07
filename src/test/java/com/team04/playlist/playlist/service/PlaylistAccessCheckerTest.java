@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 import com.team04.playlist.collaboration.service.CollaboratorReaderService;
@@ -142,6 +143,49 @@ class PlaylistAccessCheckerTest {
         assertError(() -> checker.getEditableWithLock(PLAYLIST_ID, OWNER_ID), ErrorCode.PLAYLIST_NOT_FOUND);
     }
 
+    // ===== 조회 + 역할 (getViewableWithRole) =====
+
+    @Test
+    @DisplayName("조회+역할: 공개 + 비로그인 → VIEWER, Collaborator 확인 안 함")
+    void viewWithRolePublicWithoutLogin() {
+        Playlist playlist = givenPlaylist(true);
+
+        ViewablePlaylist viewable = checker.getViewableWithRole(PLAYLIST_ID, null);
+
+        assertThat(viewable.playlist()).isSameAs(playlist);
+        assertThat(viewable.role()).isEqualTo(PlaylistRole.VIEWER);
+        verify(collaboratorReaderService, never()).isCollaborator(any(), any());
+    }
+
+    @Test
+    @DisplayName("조회+역할: 비공개 + Collaborator → COLLABORATOR, Collaborator 확인은 딱 한 번")
+    void viewWithRolePrivateByCollaborator() {
+        givenPlaylist(false);
+        givenCollaborator(COLLABORATOR_ID);
+
+        ViewablePlaylist viewable = checker.getViewableWithRole(PLAYLIST_ID, COLLABORATOR_ID);
+
+        assertThat(viewable.role()).isEqualTo(PlaylistRole.COLLABORATOR);
+        verify(collaboratorReaderService, times(1)).isCollaborator(PLAYLIST_ID, COLLABORATOR_ID);
+    }
+
+    @Test
+    @DisplayName("조회+역할: 비공개 + 비로그인 → 401, 비공개 + VIEWER → 403 (getViewable과 같은 순서)")
+    void viewWithRolePrivateDenied() {
+        givenPlaylist(false);
+
+        assertError(() -> checker.getViewableWithRole(PLAYLIST_ID, null), ErrorCode.UNAUTHORIZED);
+        assertError(() -> checker.getViewableWithRole(PLAYLIST_ID, VIEWER_ID), ErrorCode.PRIVATE_PLAYLIST);
+    }
+
+    @Test
+    @DisplayName("조회+역할: 없음·삭제됨 → 404 PLAYLIST_NOT_FOUND")
+    void viewWithRoleNotFound() {
+        given(playlistRepository.findByIdAndDeletedAtIsNull(PLAYLIST_ID)).willReturn(Optional.empty());
+
+        assertError(() -> checker.getViewableWithRole(PLAYLIST_ID, OWNER_ID), ErrorCode.PLAYLIST_NOT_FOUND);
+    }
+
     // ===== 조회 + 잠금 (getViewableWithLock, 좋아요용) =====
 
     @Test
@@ -217,6 +261,28 @@ class PlaylistAccessCheckerTest {
         Playlist playlist = givenPlaylist(false);
 
         assertThat(checker.getOwned(PLAYLIST_ID, OWNER_ID)).isSameAs(playlist);
+    }
+
+    @Test
+    @DisplayName("OWNER 전용 + 잠금: OWNER → 잠금 조회(findByIdForUpdate)로 가져와 통과")
+    void ownedWithLockByOwner() {
+        Playlist playlist = givenLockedPlaylist(false);
+
+        assertThat(checker.getOwnedWithLock(PLAYLIST_ID, OWNER_ID)).isSameAs(playlist);
+        verify(playlistRepository, never()).findByIdAndDeletedAtIsNull(any());
+    }
+
+    @Test
+    @DisplayName("OWNER 전용 + 잠금: 비로그인 401, COLLABORATOR 403, 없음 404")
+    void ownedWithLockDenied() {
+        assertError(() -> checker.getOwnedWithLock(PLAYLIST_ID, null), ErrorCode.UNAUTHORIZED);
+
+        givenLockedPlaylist(false);
+        givenCollaborator(COLLABORATOR_ID);
+        assertError(() -> checker.getOwnedWithLock(PLAYLIST_ID, COLLABORATOR_ID), ErrorCode.NOT_PLAYLIST_OWNER);
+
+        given(playlistRepository.findByIdForUpdate(PLAYLIST_ID)).willReturn(Optional.empty());
+        assertError(() -> checker.getOwnedWithLock(PLAYLIST_ID, OWNER_ID), ErrorCode.PLAYLIST_NOT_FOUND);
     }
 
     // ===== 역할 계산 (resolveRole) =====

@@ -38,6 +38,17 @@ public class PlaylistAccessChecker {
         return playlist;
     }
 
+    // 조회 + 역할. 상세 조회처럼 역할도 필요할 때 쓴다 (역할을 한 번만 계산해서 Collaborator 확인 쿼리가 두 번 나가지 않게)
+    public ViewablePlaylist getViewableWithRole(Long playlistId, Long userId) {
+        Playlist playlist = findActive(playlistId);
+        PlaylistRole role = resolveRole(playlist, userId);
+
+        if (!playlist.isPublic()) {
+            checkPrivateViewer(playlist, userId, role);
+        }
+        return new ViewablePlaylist(playlist, role);
+    }
+
     // 수정(편집) 권한 조회, X -> 403
     public Playlist getEditable(Long playlistId, Long userId) {
         requireLogin(userId);
@@ -70,14 +81,17 @@ public class PlaylistAccessChecker {
     // 관리 권한 조회, X -> 403
     public Playlist getOwned(Long playlistId, Long userId) {
         requireLogin(userId);
-        Playlist playlist = findActive(playlistId);
-        PlaylistRole role = resolveRole(playlist, userId);
-        checkPrivateAccess(playlist, role);
+        return checkOwned(findActive(playlistId), userId);
+    }
 
-        if (role != PlaylistRole.OWNER) {
-            throw new BusinessException(ErrorCode.NOT_PLAYLIST_OWNER);
-        }
-        return playlist;
+    // 관리 권한 조회 + 플레이리스트 행 비관적 락 (초대 링크 생성처럼 "있나 확인 -> 없으면 저장"을 하나씩 처리해야 할 때)
+    // 잠금은 호출한 쪽 트랜잭션이 끝날 때 풀리므로, 트랜잭션 밖에서 부르면 바로 예외가 나도록 MANDATORY
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Playlist getOwnedWithLock(Long playlistId, Long userId) {
+        requireLogin(userId);
+        Playlist playlist = playlistRepository.findByIdForUpdate(playlistId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.PLAYLIST_NOT_FOUND));
+        return checkOwned(playlist, userId);
     }
 
     // 권한 검사 없이 존재 유무만, 없을경우 -> 404
@@ -118,6 +132,25 @@ public class PlaylistAccessChecker {
     private Playlist findActive(Long playlistId) {
         return playlistRepository.findByIdAndDeletedAtIsNull(playlistId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.PLAYLIST_NOT_FOUND));
+    }
+
+    // 비공개 플레이리스트 조회 확인 (getViewable, getViewableWithRole 공통). 비로그인 401 -> 작업자 아님 403
+    private void checkPrivateViewer(Playlist playlist, Long userId, PlaylistRole role) {
+        if (userId == null) {
+            throw new BusinessException(ErrorCode.UNAUTHORIZED);
+        }
+        checkPrivateAccess(playlist, role);
+    }
+
+    // 관리 권한 확인 (getOwned, getOwnedWithLock 공통). 비공개 403 -> 역할 403 순서
+    private Playlist checkOwned(Playlist playlist, Long userId) {
+        PlaylistRole role = resolveRole(playlist, userId);
+        checkPrivateAccess(playlist, role);
+
+        if (role != PlaylistRole.OWNER) {
+            throw new BusinessException(ErrorCode.NOT_PLAYLIST_OWNER);
+        }
+        return playlist;
     }
 
     // 플리 존재 유무 + 행 잠금 (SELECT ... FOR UPDATE), 없을경우 -> 404
