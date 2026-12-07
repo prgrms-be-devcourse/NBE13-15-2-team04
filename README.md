@@ -12,8 +12,9 @@
 
 - **함께 편집**: 플레이리스트 소유자가 초대 링크를 만들어 공유하면, 링크를 수락한 사람이 편집자가 되어 곡을 추가·삭제하고 순서를 바꿀 수 있습니다. 곡마다 누가 추가했는지 기록됩니다.
 - **곡 검색과 추가**: 외부 음악 검색 API(iTunes)로 곡을 찾아 플레이리스트에 담습니다.
-- **공개와 탐색**: 플레이리스트를 공개로 두면 누구나 볼 수 있고, 최신순·좋아요순 목록과 좋아요 Top 100 랭킹으로 다른 사람의 플레이리스트를 찾아볼 수 있습니다.
-- **좋아요와 보관함**: 마음에 드는 플레이리스트에 좋아요를 누르고, 이름을 붙인 보관함에 나눠 담아 둘 수 있습니다. 가입하면 기본 보관함이 하나 만들어집니다.
+- **공개와 탐색**: 플레이리스트를 공개로 두면 누구나 볼 수 있고, 최신순·좋아요순 목록과 좋아요 Top 100 랭킹으로 다른 사람의 플레이리스트를 찾아볼 수 있습니다. 공개 목록에서 제목으로 검색할 수도 있습니다.
+- **좋아요와 보관함**: 마음에 드는 플레이리스트에 좋아요를 누르고, 가입할 때 만들어지는 기본 보관함에 담아 둘 수 있습니다.
+- **웹 화면과 미리듣기**: 브라우저에서 바로 쓰는 웹 화면(React)을 제공하고, 곡마다 30초 미리듣기와 음량 조절을 지원합니다.
 
 ### 사용자 권한
 
@@ -22,7 +23,7 @@
 | 권한 | 설명 | 할 수 있는 일 |
 |---|---|---|
 | OWNER | 플레이리스트를 만든 사람 | 정보 수정·삭제, 초대 링크 생성, 편집자 내보내기, 곡 편집 |
-| COLLABORATOR | 초대 링크를 수락한 편집자 | 곡 추가·삭제·순서 변경 |
+| COLLABORATOR | 초대 링크를 수락한 편집자 | 곡 추가·삭제·순서 변경, 스스로 나가기 |
 | VIEWER | 소유자·편집자가 아닌 사용자 (비로그인 포함) | 공개 플레이리스트 조회, 로그인 시 좋아요·보관함 담기 |
 
 비공개 플레이리스트는 OWNER와 COLLABORATOR만 볼 수 있습니다.
@@ -34,8 +35,10 @@
 | 언어·빌드 | ![Java 21](https://img.shields.io/badge/Java_21-007396?style=for-the-badge&logo=openjdk&logoColor=white) ![Gradle](https://img.shields.io/badge/Gradle-02303A?style=for-the-badge&logo=gradle&logoColor=white) |
 | 프레임워크 | ![Spring Boot 4](https://img.shields.io/badge/Spring_Boot_4-6DB33F?style=for-the-badge&logo=springboot&logoColor=white) ![Spring Data JPA](https://img.shields.io/badge/Spring_Data_JPA-6DB33F?style=for-the-badge&logo=spring&logoColor=white) |
 | 인증 | ![Spring Security](https://img.shields.io/badge/Spring_Security-6DB33F?style=for-the-badge&logo=springsecurity&logoColor=white) ![Kakao OAuth2](https://img.shields.io/badge/Kakao_OAuth2-FFCD00?style=for-the-badge&logo=kakaotalk&logoColor=000000) ![JWT](https://img.shields.io/badge/JWT-000000?style=for-the-badge&logo=jsonwebtokens&logoColor=white) |
-| 데이터베이스 | ![MySQL 8](https://img.shields.io/badge/MySQL_8-4479A1?style=for-the-badge&logo=mysql&logoColor=white) ![Redis 7](https://img.shields.io/badge/Redis_7-FF4438?style=for-the-badge&logo=redis&logoColor=white) |
-| 문서·테스트 | ![Swagger](https://img.shields.io/badge/Swagger-85EA2D?style=for-the-badge&logo=swagger&logoColor=000000) ![JUnit 5](https://img.shields.io/badge/JUnit_5-25A162?style=for-the-badge&logo=junit5&logoColor=white) ![H2](https://img.shields.io/badge/H2-09476B?style=for-the-badge&logo=h2database&logoColor=white) |
+| 외부 API | ![iTunes Search API](https://img.shields.io/badge/iTunes_Search_API-FA243C?style=for-the-badge&logo=applemusic&logoColor=white) |
+| 데이터베이스 | ![MySQL 8](https://img.shields.io/badge/MySQL_8-4479A1?style=for-the-badge&logo=mysql&logoColor=white) ![Redis 7](https://img.shields.io/badge/Redis_7-FF4438?style=for-the-badge&logo=redis&logoColor=white) ![Flyway](https://img.shields.io/badge/Flyway-CC0200?style=for-the-badge&logo=flyway&logoColor=white) |
+| 문서·테스트 | ![Swagger](https://img.shields.io/badge/Swagger-85EA2D?style=for-the-badge&logo=swagger&logoColor=000000) ![JUnit 5](https://img.shields.io/badge/JUnit_5-25A162?style=for-the-badge&logo=junit5&logoColor=white) ![H2](https://img.shields.io/badge/H2-09476B?style=for-the-badge&logo=h2database&logoColor=white) ![JaCoCo](https://img.shields.io/badge/JaCoCo-C21325?style=for-the-badge) |
+| 프론트 | ![React 19](https://img.shields.io/badge/React_19-20232A?style=for-the-badge&logo=react&logoColor=61DAFB) ![Vite](https://img.shields.io/badge/Vite-646CFF?style=for-the-badge&logo=vite&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white) |
 | 협업 | ![GitHub Actions](https://img.shields.io/badge/GitHub_Actions-2088FF?style=for-the-badge&logo=githubactions&logoColor=white) ![Docker](https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white) |
 
 ## 역할 분담
@@ -44,8 +47,8 @@
 
 | 도메인 | 범위 | 담당자 |
 |---|---|---|
-| 인증·사용자 | 카카오 OAuth2 로그인, JWT 발급·검증, 토큰 재발급, 내 정보 | 허우솔 |
-| 플레이리스트·협업 | 플레이리스트 CRUD, 복제, 편집자 초대·강등, 역할 검사 | 김지원 |
+| 인증·사용자 | 카카오 OAuth2 로그인, JWT 발급·검증, 토큰 재발급, 내 정보, 웹 화면(프론트) | 허우솔 |
+| 플레이리스트·협업 | 플레이리스트 CRUD, 초대, Collaborator 목록·강등·나가기, 권한 검사 | 김지원 |
 | 트랙 | iTunes 연동, 곡 검색, 곡 추가·삭제, 순서 변경 | 이상철 |
 | 좋아요·랭킹·보관함 | 좋아요, 랭킹 Top 100, 보관함 담기·빼기 | 김아리 |
 | 공통 기반 | 공통 응답·예외 처리, Swagger 설정, 저장소 관리 | 허우솔 |
@@ -63,7 +66,6 @@ erDiagram
     users ||--o{ library : "보유"
     users ||--o{ playlist_track : "추가"
     users ||--o{ playlist_invite : "링크 생성"
-    playlist ||--o{ playlist : "복제 원본"
     playlist ||--o{ playlist_track : "포함"
     playlist ||--o{ collaborator : "편집자"
     playlist ||--o{ playlist_like : "받음"
@@ -88,7 +90,7 @@ erDiagram
         VARCHAR description "NULL 허용"
         BOOLEAN is_public
         INT like_count
-        BIGINT source_playlist_id FK "복제본일 때 원본 id, NULL 허용"
+        BIGINT source_playlist_id FK "복제용으로 만든 컬럼, 현재 미사용"
         DATETIME created_at
         DATETIME updated_at
         DATETIME deleted_at "NULL이면 삭제되지 않음"
@@ -162,12 +164,12 @@ erDiagram
 | 사용자 | GET | `/api/v1/users/me/playlists` | 내가 만든 플레이리스트 | 로그인 | 200 |
 | 사용자 | GET | `/api/v1/users/me/collaborations` | 내가 참여 중인 플레이리스트 | 로그인 | 200 |
 | 플레이리스트 | POST | `/api/v1/playlists` | 플레이리스트 생성 | 로그인 | 201 |
-| 플레이리스트 | GET | `/api/v1/playlists?sort=latest\|likes` | 공개 플레이리스트 목록 (최신순·좋아요순) | 공개 | 200 |
+| 플레이리스트 | GET | `/api/v1/playlists?sort=latest\|likes&q=` | 공개 플레이리스트 목록 (최신순·좋아요순, `q`로 제목 검색 30자 이하) | 공개 | 200 |
 | 플레이리스트 | GET | `/api/v1/playlists/ranking` | 좋아요 Top 100 | 공개 | 200 |
 | 플레이리스트 | GET | `/api/v1/playlists/{playlistId}` | 상세와 트랙 목록, 내 역할, 좋아요 여부 | 공개면 누구나, 비공개면 OWNER·COLLABORATOR | 200 |
 | 플레이리스트 | PATCH | `/api/v1/playlists/{playlistId}` | 제목·설명·공개 여부 수정 | OWNER | 200 |
 | 플레이리스트 | DELETE | `/api/v1/playlists/{playlistId}` | 삭제 (소프트 삭제) | OWNER | 204 |
-| 트랙 | GET | `/api/v1/tracks/search` | iTunes 곡 검색 | 로그인 | 200 |
+| 트랙 | GET | `/api/v1/tracks/search?q=&limit=` (limit 1~50) | iTunes 곡 검색 | 로그인 | 200 |
 | 트랙 | POST | `/api/v1/playlists/{playlistId}/tracks` | 마지막 순서로 곡 추가 | OWNER·COLLABORATOR | 201 |
 | 트랙 | DELETE | `/api/v1/playlists/{playlistId}/tracks/{trackId}` | 곡 제거 | OWNER·COLLABORATOR | 204 |
 | 트랙 | PATCH | `/api/v1/playlists/{playlistId}/tracks/{trackId}/position` | 순서 변경 | OWNER·COLLABORATOR | 200 |
@@ -176,11 +178,11 @@ erDiagram
 | 협업 | POST | `/api/v1/invites/{inviteToken}/accept` | 초대 수락, 편집자로 참여 | 로그인 | 201 |
 | 협업 | GET | `/api/v1/playlists/{playlistId}/collaborators` | 편집자 목록 | 플레이리스트 조회 권한과 동일 | 200 |
 | 협업 | DELETE | `/api/v1/playlists/{playlistId}/collaborators/{userId}` | 편집자 강등 또는 본인 나가기 | OWNER, 또는 본인 | 204 |
-| 좋아요 | PUT | `/api/v1/playlists/{playlistId}/like` | 좋아요 (멱등) | 로그인 | 200 |
+| 좋아요 | PUT | `/api/v1/playlists/{playlistId}/like` | 좋아요 (멱등) | 로그인, 볼 수 있는 플레이리스트 (비공개는 OWNER·COLLABORATOR) | 200 |
 | 좋아요 | DELETE | `/api/v1/playlists/{playlistId}/like` | 좋아요 취소 (멱등) | 로그인 | 204 |
 | 보관함 | GET | `/api/v1/libraries` | 내 보관함 목록 | 로그인 | 200 |
 | 보관함 | GET | `/api/v1/libraries/{libraryId}/playlists` | 보관함에 담긴 플레이리스트 | 보관함 주인 | 200 |
-| 보관함 | PUT | `/api/v1/libraries/{libraryId}/playlists/{playlistId}` | 보관함에 담기 (멱등) | 보관함 주인 | 200 |
+| 보관함 | PUT | `/api/v1/libraries/{libraryId}/playlists/{playlistId}` | 보관함에 담기 (멱등) | 보관함 주인, 볼 수 있는 플레이리스트 | 200 |
 | 보관함 | DELETE | `/api/v1/libraries/{libraryId}/playlists/{playlistId}` | 보관함에서 빼기 | 보관함 주인 | 204 |
 
 ## 로컬 개발 환경 설정
@@ -284,3 +286,4 @@ REDIS_PORT=6379
 
 - 테스트는 `test` 프로필로 실행되어 H2 메모리 DB를 쓰고, Redis는 mock으로 대체합니다. MySQL·Redis를 띄우지 않아도 됩니다.
 - 다만 설정 파일이 `.env`를 읽어오므로 **프로젝트 루트에 `.env` 파일은 있어야 합니다.** 내용은 비어 있어도 됩니다.
+- 테스트가 끝나면 JaCoCo 커버리지 리포트가 `build/reports/jacoco/test/html/index.html` 에 만들어집니다.
